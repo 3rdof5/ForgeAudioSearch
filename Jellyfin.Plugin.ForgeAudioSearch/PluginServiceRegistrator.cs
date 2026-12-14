@@ -1,0 +1,23 @@
+using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Controller;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Jellyfin.Plugin.ForgeAudioSearch;
+
+/// <summary>
+/// Registers plugin services with Jellyfin's DI container.
+/// Minimal for Phase 0; expanded as indexing services are added.
+/// </summary>
+/// <remarks>
+/// Note (Jellyfin 12.x): this interface moved from MediaBrowser.Common.Plugins
+/// to MediaBrowser.Controller.Plugins, and RegisterServices gained an
+/// IServerApplicationHost parameter.
+/// </remarks>
+public class PluginServiceRegistrator : IPluginServiceRegistrator
+{
+    /// <inheritdoc />
+    public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
+    {
+        // Phase 0: no plugin services yet.
+    }
+}
