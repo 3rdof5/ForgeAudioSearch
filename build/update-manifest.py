@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Updates manifest.json for a release.
 
-Usage: build/update-manifest.py <plugin-version> <tag> <asset-name> <sha256-file>
+Usage: build/update-manifest.py <plugin-version> <tag> <asset-name> <zip-file>
 
 Creates one manifest entry per supported 12.x targetAbi, all pointing at
 the same universal release zip (verified: the loader range-binds shared
 libraries, so a 12.0.0-built plugin loads on every 12.x server).
+
+Checksum: Jellyfin validates the manifest checksum as MD5 of the zip.
 """
 import datetime
+import hashlib
 import json
 import pathlib
 import sys
@@ -20,7 +23,7 @@ GUID = "6bc6f03a-8073-4d60-94e5-80a5b92d282d"
 def main() -> int:
     if len(sys.argv) < 5:
         print(
-            "usage: update-manifest.py <plugin-version> <tag> <asset-name> <sha256-file>",
+            "usage: update-manifest.py <plugin-version> <tag> <asset-name> <zip-file>",
             file=sys.stderr,
         )
         return 1
@@ -28,7 +31,8 @@ def main() -> int:
     version = sys.argv[1].lstrip("v")
     tag = sys.argv[2].lstrip("v")
     asset_name = sys.argv[3]
-    checksum = pathlib.Path(sys.argv[4]).read_text().split()[0].upper()
+    zip_file = pathlib.Path(sys.argv[4])
+    checksum = hashlib.md5(zip_file.read_bytes()).hexdigest()
 
     manifest_path = pathlib.Path(__file__).resolve().parent.parent / "manifest.json"
     manifest_list = json.loads(manifest_path.read_text(encoding="utf-8"))

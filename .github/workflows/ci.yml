@@ -1,0 +1,26 @@
+name: 'CI'
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build Jellyfin.Plugin.ForgeAudioSearch/Jellyfin.Plugin.ForgeAudioSearch.csproj -c Release --nologo
+
+      - name: Test
+        run: dotnet test tests/Jellyfin.Plugin.ForgeAudioSearch.Tests/Jellyfin.Plugin.ForgeAudioSearch.Tests.csproj --nologo

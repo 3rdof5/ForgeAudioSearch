@@ -67,7 +67,7 @@ jobs:
           while [ "$(echo "$PV" | awk -F. '{print NF}')" -lt 4 ]; do PV="$PV.0"; done
           python3 build/update-manifest.py "$PV" "$VERSION" \
             "ForgeAudioSearch-$PV.zip" \
-            "build/artifacts/ForgeAudioSearch-$PV.zip.sha256"
+            "build/artifacts/ForgeAudioSearch-$PV.zip"
 
       - name: Commit manifest update
         env:
