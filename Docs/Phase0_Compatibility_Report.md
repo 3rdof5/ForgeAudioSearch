@@ -178,6 +178,21 @@ Jellyfin 12.4 test instance with File Transformation + Plugin Pages 3.0.3.0,
 confirm the plugin loads and the status endpoint answers for an authenticated
 session, then register a placeholder page via the v3 payload.
 
+### 7.1 Runtime spike results (2026-12-14)
+
+Deployed to the user's production Jellyfin **12.4.0** instance (Unraid,
+`appdata/jellyfin/data/plugins/ForgeAudioSearch_1.0.0.0/Jellyfin.Plugin.ForgeAudioSearch.dll`,
+container restart required). Verified from the dev machine:
+
+- `GET /ForgeAudioSearch/Status` → **HTTP 401** unauthenticated (controller
+  routed, authorization enforced as designed).
+- Same endpoint with an API key → **HTTP 200**, body:
+  `{"plugin":"Forge Audio Search","phase":"Phase 0 spike","authenticated":true}`.
+- `GET /Plugins` lists **Forge Audio Search 1.0.0.0** as loaded.
+
+Server-side Phase 0 exit condition: **met**. Remaining: Plugin Pages /
+File Transformation installation and placeholder page registration.
+
 ---
 
 ## 8. Sources
