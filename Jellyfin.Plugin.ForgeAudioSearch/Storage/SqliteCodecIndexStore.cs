@@ -265,6 +265,84 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
     }
 
     /// <inheritdoc />
+    public async Task<int> GetTrackCountAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM AudioTracks";
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(result, CultureInfo.InvariantCulture);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> GetItemCountAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM IndexedItems";
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(result, CultureInfo.InvariantCulture);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AudioTrackRecord>> GetSampleTracksAsync(int limit, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT ItemId, ItemType, MediaSourceId, StreamIndex, CodecRaw, CodecKey, DisplayName,
+                   Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary
+            FROM AudioTracks
+            ORDER BY ItemId, MediaSourceId, StreamIndex
+            LIMIT @limit
+            """;
+        command.Parameters.AddWithValue("@limit", limit);
+
+        var results = new List<AudioTrackRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new AudioTrackRecord
+            {
+                ItemId = Guid.ParseExact(reader.GetString(0), "N"),
+                ItemType = reader.GetString(1),
+                MediaSourceId = reader.GetString(2),
+                StreamIndex = reader.GetInt32(3),
+                CodecRaw = reader.GetString(4),
+                CodecKey = reader.GetString(5),
+                DisplayName = reader.GetString(6),
+                Language = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Channels = reader.IsDBNull(8) ? null : reader.GetInt32(8),
+                ChannelLayout = reader.IsDBNull(9) ? null : reader.GetString(9),
+                IsDefault = reader.GetInt64(10) != 0,
+                IsExternal = reader.GetInt64(11) != 0,
+                IsCommentary = reader.IsDBNull(12) ? null : reader.GetInt64(12) != 0,
+                LastIndexedUtc = DateTimeOffset.UtcNow
+            });
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetSampleItemIdsAsync(int limit, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT ItemId FROM IndexedItems WHERE IndexStatus = 'Indexed' LIMIT @limit";
+        command.Parameters.AddWithValue("@limit", limit);
+
+        var results = new List<Guid>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(Guid.ParseExact(reader.GetString(0), "N"));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetMatchingItemIdsAsync(
         IReadOnlyCollection<string> codecKeys,
         IReadOnlyCollection<string>? itemTypes = null,

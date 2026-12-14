@@ -101,6 +101,28 @@ public interface ICodecIndexStore
     /// <returns>Counts by codec key.</returns>
     Task<IReadOnlyList<CodecCount>> GetCodecCountsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Gets the number of indexed audio tracks.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The track count.</returns>
+    Task<int> GetTrackCountAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the number of indexed items.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The item count.</returns>
+    Task<int> GetItemCountAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Gets a bounded sample of indexed tracks (for diagnostics/fixtures).</summary>
+    /// <param name="limit">Maximum rows to return.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Sample tracks.</returns>
+    Task<IReadOnlyList<AudioTrackRecord>> GetSampleTracksAsync(int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the ids of up to <paramref name="limit"/> successfully indexed items.</summary>
+    /// <param name="limit">Maximum ids.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Sample item ids.</returns>
+    Task<IReadOnlyList<Guid>> GetSampleItemIdsAsync(int limit, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Gets distinct item ids that own at least one audio track with any of
     /// the supplied codec keys (ANY/OR semantics), optionally limited to
