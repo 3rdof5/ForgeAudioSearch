@@ -53,7 +53,7 @@ public static class PluginPagesRegistrationService
         {
             ["Id"] = PageId,
             ["Url"] = "/ForgeAudioSearch/audio-codec-search",
-            ["DisplayText"] = "Audio Codec Search",
+            ["DisplayText"] = "Forge Audio Search",
             ["Icon"] = "graphic_eq"
         };
 

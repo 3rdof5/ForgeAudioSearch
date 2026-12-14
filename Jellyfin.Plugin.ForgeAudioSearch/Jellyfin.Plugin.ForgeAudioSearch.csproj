@@ -45,12 +45,17 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- logo.png ships as a real file next to the plugin DLL. Do NOT ship
-             meta.json: imagePath must be an absolute, install-specific path
-             (relative paths abort Jellyfin startup). The imagePath line is
-             added post-deploy; the Phase 5 repository manifest (imageUrl)
-             replaces this step for catalogue installs. -->
+        <!-- logo.png + Web assets ship as real files next to the plugin DLL.
+             Serving Web assets file-first lets page tweaks be dropped in
+             without a restart. Do NOT ship meta.json: imagePath must be an
+             absolute, install-specific path (relative paths abort Jellyfin
+             startup). The imagePath line is added post-deploy; the Phase 5
+             repository manifest (imageUrl) replaces this step for catalogue
+             installs. -->
         <None Include="logo.png" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Web\**\*.html" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Web\**\*.css" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Web\**\*.js" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

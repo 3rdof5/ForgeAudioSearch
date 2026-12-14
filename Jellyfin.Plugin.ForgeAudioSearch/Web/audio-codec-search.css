@@ -53,6 +53,33 @@
     font-size: 0.85rem;
 }
 
+.fac-progress {
+    position: relative;
+    background: var(--fac-surface2);
+    border: 1px solid var(--fac-border);
+    border-radius: 0.5rem;
+    height: 1.7rem;
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+
+.fac-progress-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0%;
+    background: linear-gradient(90deg, rgba(0, 164, 220, 0.35), rgba(0, 164, 220, 0.55));
+    transition: width 0.4s ease;
+}
+
+.fac-progress-label {
+    position: relative;
+    display: block;
+    text-align: center;
+    line-height: 1.7rem;
+    font-size: 0.8rem;
+    color: var(--fac-text);
+}
+
 .fac-admin {
     background: var(--fac-surface);
     border: 1px solid var(--fac-border);

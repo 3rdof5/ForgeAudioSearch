@@ -90,6 +90,39 @@ public class ForgeAudioSearchController : ControllerBase
 
     private IActionResult ServeResource(string resourceName, string contentType)
     {
+        // File-first: when the plugin folder contains the asset (e.g. an
+        // updated Web/ file dropped in post-deploy), serve it directly —
+        // page tweaks then need no restart. Embedded resources are the
+        // fallback for clean installs.
+        var assemblyLocation = Path.GetDirectoryName(GetType().Assembly.Location);
+        if (!string.IsNullOrEmpty(assemblyLocation))
+        {
+            var fileName = resourceName.Split('.').Last() == "html" || resourceName.EndsWith(".html")
+                ? "audio-codec-search.html"
+                : resourceName.Split('.').Last() switch
+                {
+                    "css" => "audio-codec-search.css",
+                    "js" => "audio-codec-search.js",
+                    "png" => "logo.png",
+                    _ => null
+                };
+
+            if (fileName is not null)
+            {
+                var direct = Path.Combine(assemblyLocation, fileName);
+                if (System.IO.File.Exists(direct))
+                {
+                    return PhysicalFile(direct, contentType);
+                }
+
+                var inWeb = Path.Combine(assemblyLocation, "Web", fileName);
+                if (System.IO.File.Exists(inWeb))
+                {
+                    return PhysicalFile(inWeb, contentType);
+                }
+            }
+        }
+
         var stream = GetType().Assembly.GetManifestResourceStream(resourceName);
 
         if (stream is null)

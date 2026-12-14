@@ -10,6 +10,7 @@
     var state = {
         codecs: [],          // selected codec keys
         allCodecs: [],       // catalog
+        allCodecsLoaded: false,
         startIndex: 0,
         total: 0,
         loading: false,
@@ -80,16 +81,36 @@
         };
     }
 
+    var statusPollTimer = null;
+
     function renderIndexBanner(summary) {
         var banner = el('fac-status');
+        var progress = el('fac-progress');
+        var fill = el('fac-progress-fill');
+        var label = el('fac-progress-label');
+
         if (summary.Status === 'Running') {
             banner.hidden = false;
             text(banner, '⏳ Index is being built — results may be incomplete');
+
+            if (summary.TotalItemCount > 0 && summary.ProcessedItemCount != null) {
+                var pct = Math.min(100, Math.round((summary.ProcessedItemCount / summary.TotalItemCount) * 100));
+                progress.hidden = false;
+                fill.style.width = pct + '%';
+                text(label, 'Building index — ' + fmtCount(summary.ProcessedItemCount) +
+                    ' / ' + fmtCount(summary.TotalItemCount) + ' items (' + pct + '%)');
+            } else {
+                progress.hidden = false;
+                fill.style.width = '5%';
+                text(label, 'Building index — discovering items…');
+            }
         } else if (summary.Status === 'Incomplete' || summary.Status === 'Failed') {
             banner.hidden = false;
             text(banner, '⚠️ Index incomplete — consider a rebuild (admin)');
+            progress.hidden = true;
         } else {
             banner.hidden = true;
+            progress.hidden = true;
         }
     }
 
@@ -97,6 +118,21 @@
         return request('IndexStatus').then(function (summary) {
             renderIndexBanner(summary);
             renderAdmin(summary);
+
+            // While a scan runs, poll for live progress; when it finishes,
+            // refresh the codec counts (they are stale mid-scan).
+            if (summary.Status === 'Running') {
+                if (statusPollTimer === null) {
+                    statusPollTimer = setInterval(function () { refreshStatus(); }, 3000);
+                }
+            } else if (statusPollTimer !== null) {
+                clearInterval(statusPollTimer);
+                statusPollTimer = null;
+                if (state.allCodecsLoaded) {
+                    loadCodecs();
+                }
+            }
+
             return summary;
         }).catch(function () {
             el('fac-status').hidden = false;
@@ -149,6 +185,7 @@
     function loadCodecs() {
         return request('Codecs').then(function (catalog) {
             state.allCodecs = catalog.Items || [];
+            state.allCodecsLoaded = true;
             renderCodecs(state.allCodecs);
             return catalog;
         }).catch(function (err) {
