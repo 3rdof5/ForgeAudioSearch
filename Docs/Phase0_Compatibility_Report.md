@@ -1,7 +1,7 @@
 # Phase 0 Compatibility Report — Jellyfin Media Format Explorer
 
 **Date:** 2026-12-14
-**Status:** Desktop investigation complete; local build spike not yet executed
+**Status:** Complete — desktop investigation **and** runtime spike both done
 **Scope:** Verification of the open compatibility questions in
 `Jellyfin_Media_Format_Explorer_Design_Specification.md` §14 (risks) and §15
 (first agent task).
@@ -190,8 +190,26 @@ container restart required). Verified from the dev machine:
   `{"plugin":"Forge Audio Search","phase":"Phase 0 spike","authenticated":true}`.
 - `GET /Plugins` lists **Forge Audio Search 1.0.0.0** as loaded.
 
-Server-side Phase 0 exit condition: **met**. Remaining: Plugin Pages /
-File Transformation installation and placeholder page registration.
+**Plugin Pages registration verified end-to-end:**
+
+- `GET /PluginPages/User` returns the registered page:
+  `forge-audio-search` → `/ForgeAudioSearch/audio-codec-search`,
+  display text "Audio Codec Search", icon `graphic_eq`.
+- Registration happens automatically at startup via
+  `PageRegistrationHostedService` (no manual call needed; Plugin Pages'
+  assembly is loaded before hosted services start).
+- In the Jellyfin Web **Modern** layout, the page opens from the **user menu
+  (top-right avatar), not the hamburger drawer** — Plugin Pages 3.0.3.0
+  injects a "Plugin Settings" section there. Documented for Phase 4.
+- The wrapper loads plugin URLs via an authenticated `ApiClient.ajax` call
+  and injects the HTML into the web shell; unauthenticated direct access to
+  the page URL correctly returns 401.
+- The placeholder page resolved the session through the host client's
+  `ApiClient` and displayed the authenticated username.
+
+**Phase 0 exit conditions: met.** (The Dashboard's "error getting plugin
+details from the repository" warning is expected until Phase 5 packaging
+publishes a manifest.)
 
 ---
 
