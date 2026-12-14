@@ -87,6 +87,46 @@
         "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.1.0/ForgeAudioSearch-1.1.0.0.zip",
         "checksum": "9cdda3c5a90ace15312fa61ab0163a3d",
         "timestamp": "2026-12-14T18:34:19"
+      },
+      {
+        "version": "1.1.1.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.1.1/ForgeAudioSearch-1.1.1.0.zip",
+        "checksum": "7c1bf7a78dd9b094dd53ce74c80c00de",
+        "timestamp": "2026-12-14T19:16:54"
+      },
+      {
+        "version": "1.1.1.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.1.1/ForgeAudioSearch-1.1.1.0.zip",
+        "checksum": "7c1bf7a78dd9b094dd53ce74c80c00de",
+        "timestamp": "2026-12-14T19:16:54"
+      },
+      {
+        "version": "1.1.1.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.1.1/ForgeAudioSearch-1.1.1.0.zip",
+        "checksum": "7c1bf7a78dd9b094dd53ce74c80c00de",
+        "timestamp": "2026-12-14T19:16:54"
+      },
+      {
+        "version": "1.1.1.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.3.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.1.1/ForgeAudioSearch-1.1.1.0.zip",
+        "checksum": "7c1bf7a78dd9b094dd53ce74c80c00de",
+        "timestamp": "2026-12-14T19:16:54"
+      },
+      {
+        "version": "1.1.1.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.1.1/ForgeAudioSearch-1.1.1.0.zip",
+        "checksum": "7c1bf7a78dd9b094dd53ce74c80c00de",
+        "timestamp": "2026-12-14T19:16:54"
       }
     ]
   }

@@ -73,8 +73,9 @@ jobs:
       - name: Update manifest.json
         env:
           PV: ${{ needs.build.outputs.pv }}
+          TAG: ${{ github.ref_name }}
         run: |
-          python3 build/update-manifest.py "$PV" \
+          python3 build/update-manifest.py "$PV" "$TAG" \
             "ForgeAudioSearch-$PV.zip" \
             "build/artifacts/ForgeAudioSearch-$PV.zip"
 
