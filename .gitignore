@@ -1,5 +1,8 @@
 bin/
 obj/
+publish/
+build/artifacts/
+build/publish-*/
 *.user
 .vs/
 .vscode/

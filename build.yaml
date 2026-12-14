@@ -1,0 +1,20 @@
+---
+name: "Forge Audio Search"
+guid: "6bc6f03a-8073-4d60-94e5-80a5b92d282d"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Audio Codec Search for movies and TV shows"
+description: >
+  Indexes audio-stream metadata for movies and TV episodes and provides a
+  dedicated Audio Codec Search page — find titles by the audio codecs in
+  their tracks (TrueHD, DTS-HD MA, E-AC-3, FLAC and more). Requires the
+  Plugin Pages plugin for the navigation entry.
+category: "Metadata"
+owner: "3rdof5"
+artifacts:
+- "Jellyfin.Plugin.ForgeAudioSearch.dll"
+changelog: >
+  Initial release: full-library audio codec index, incremental updates,
+  per-user authorization, Audio Codec Search page with Atmos badges.
+---

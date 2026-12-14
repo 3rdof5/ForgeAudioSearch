@@ -6,17 +6,23 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Jellyfin.Plugin.ForgeAudioSearch</RootNamespace>
+    <!-- Override per-ABI in CI/package script: -p:JellyfinNugetVersion=12.3.0 -->
+    <JellyfinNugetVersion Condition="'$(JellyfinNugetVersion)' == ''">12.4.0</JellyfinNugetVersion>
+    <Version Condition="'$(Version)' == ''">1.0.0.0</Version>
+    <RepositoryUrl>https://github.com/3rdof5/ForgeAudioSearch</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Jellyfin.Controller" Version="12.4.0">
+    <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinNugetVersion)">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="Jellyfin.Model" Version="12.4.0">
+    <PackageReference Include="Jellyfin.Model" Version="$(JellyfinNugetVersion)">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
     <!-- SortOrder enum (12.x database layer). -->
-    <PackageReference Include="Jellyfin.Database.Implementations" Version="12.4.0">
+    <PackageReference Include="Jellyfin.Database.Implementations" Version="$(JellyfinNugetVersion)">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
     <!-- Required for Plugin Pages' RegisterPage payload. Do NOT ship our own
@@ -26,9 +32,13 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <!-- Phase 1: SQLite codec index. Matches the .NET 10 runtime family used
-         by Jellyfin 12.4 (10.0.x). -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- SQLite: compile against the package but resolve the server's copies
+         at runtime (Jellyfin 12 uses Microsoft.Data.Sqlite internally).
+         Shipping our own copy would duplicate type identities and native
+         libraries in the server process. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <PropertyGroup>

@@ -1,0 +1,10 @@
+{
+  "guid": "6bc6f03a-8073-4d60-94e5-80a5b92d282d",
+  "name": "Forge Audio Search",
+  "overview": "Audio Codec Search for movies and TV shows",
+  "description": "Indexes audio-stream metadata for movies and TV episodes and provides a dedicated Audio Codec Search page — find titles by the audio codecs in their tracks (TrueHD, DTS-HD MA, E-AC-3, FLAC and more). Requires the Plugin Pages plugin for the navigation entry.",
+  "owner": "3rdof5",
+  "category": "Metadata",
+  "imageUrl": "https://raw.githubusercontent.com/3rdof5/ForgeAudioSearch/main/art/logo.png",
+  "versions": []
+}
