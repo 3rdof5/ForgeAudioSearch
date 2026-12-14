@@ -23,8 +23,10 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ICodecIndexStore, SqliteCodecIndexStore>();
         serviceCollection.AddSingleton<AudioStreamExtractor>();
         serviceCollection.AddSingleton<IndexingCoordinator>();
+        serviceCollection.AddSingleton<ItemChangeQueue>();
 
         serviceCollection.AddHostedService<PageRegistrationHostedService>();
         serviceCollection.AddHostedService<IndexInitializationHostedService>();
+        serviceCollection.AddHostedService<ItemChangeService>();
     }
 }

@@ -205,6 +205,39 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
     }
 
     /// <inheritdoc />
+    public async Task DeleteItemAsync(Guid itemId, CancellationToken cancellationToken = default)
+    {
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+            await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+            await using (var del = connection.CreateCommand())
+            {
+                del.Transaction = tx;
+                del.CommandText = "DELETE FROM AudioTracks WHERE ItemId = @id";
+                del.Parameters.AddWithValue("@id", itemId.ToString("N"));
+                await del.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using (var delItems = connection.CreateCommand())
+            {
+                delItems.Transaction = tx;
+                delItems.CommandText = "DELETE FROM IndexedItems WHERE ItemId = @id";
+                delItems.Parameters.AddWithValue("@id", itemId.ToString("N"));
+                await delItems.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IndexMetadata> GetMetadataAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);

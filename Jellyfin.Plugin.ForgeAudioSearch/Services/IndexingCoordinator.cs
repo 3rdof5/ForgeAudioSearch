@@ -70,6 +70,81 @@ public sealed class IndexingCoordinator
     }
 
     /// <summary>
+    /// Indexes (or re-indexes) a single item by id, using the shared
+    /// idempotent write path. Items that no longer exist or are not
+    /// movies/episodes are removed from the index.
+    /// </summary>
+    /// <param name="itemId">The item id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task ReindexItemAsync(Guid itemId, CancellationToken cancellationToken = default)
+    {
+        var item = _libraryManager.GetItemById(itemId);
+        if (item is null)
+        {
+            await _store.DeleteItemAsync(itemId, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await IndexItemAsync(item, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Indexes a single loaded item: extract audio tracks and replace the
+    /// item's indexed records. Never throws for extraction failures —
+    /// failures are recorded as item status.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><c>true</c> when the item indexed successfully.</returns>
+    private async Task<bool> IndexItemAsync(BaseItem item, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var indexedUtc = DateTimeOffset.UtcNow;
+            var (itemType, tracks) = _extractor.Extract(item, indexedUtc);
+            await _store.ReplaceItemAsync(
+                new IndexedItemRecord
+                {
+                    ItemId = item.Id,
+                    ItemType = itemType,
+                    ParentId = item is Episode episode && episode.SeriesId != Guid.Empty ? episode.SeriesId : null,
+                    LastIndexedUtc = indexedUtc,
+                    IndexStatus = "Indexed"
+                },
+                tracks,
+                cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to index item {ItemId} ({ItemName})", item.Id, item.Name);
+
+            try
+            {
+                await _store.ReplaceItemAsync(
+                    new IndexedItemRecord
+                    {
+                        ItemId = item.Id,
+                        ItemType = item is Episode ? "Episode" : "Movie",
+                        ParentId = item is Episode ep && ep.SeriesId != Guid.Empty ? ep.SeriesId : null,
+                        LastIndexedUtc = DateTimeOffset.UtcNow,
+                        IndexStatus = "Failed",
+                        LastError = Truncate(ex.Message, 500)
+                    },
+                    Array.Empty<AudioTrackRecord>(),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception innerEx)
+            {
+                _logger.LogWarning(innerEx, "Could not record failure for item {ItemId}", item.Id);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Initializes the index and starts a full scan in the background without
     /// blocking the caller (Jellyfin startup must not be blocked, spec §11).
     /// </summary>
@@ -85,7 +160,7 @@ public sealed class IndexingCoordinator
                 Status = IndexStatus.NotInitialized,
                 LastScanStartedUtc = metadata.LastScanStartedUtc,
                 LastScanCompletedUtc = metadata.LastScanCompletedUtc,
-                LastError = metadata.OverallStatus is "Incomplete" or "Failed"
+                LastError = metadata.OverallStatus is "Incomplete" or "Failed" or "Running"
                     ? "The previous scan did not finish; a new scan is starting."
                     : null
             };
@@ -167,48 +242,11 @@ public sealed class IndexingCoordinator
                     }
 
                     seenIds.Add(item.Id);
-
-                    try
-                    {
-                        var indexedUtc = DateTimeOffset.UtcNow;
-                        var (itemType, tracks) = _extractor.Extract(item, indexedUtc);
-                        await _store.ReplaceItemAsync(
-                            new IndexedItemRecord
-                            {
-                                ItemId = item.Id,
-                                ItemType = itemType,
-                                ParentId = item is Episode episode && episode.SeriesId != Guid.Empty ? episode.SeriesId : null,
-                                LastIndexedUtc = indexedUtc,
-                                IndexStatus = "Indexed"
-                            },
-                            tracks,
-                            cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (Exception ex)
+                    var ok = await IndexItemAsync(item, cancellationToken).ConfigureAwait(false);
+                    if (!ok)
                     {
                         failed++;
-                        lastError = Truncate(ex.Message, 300);
-                        _logger.LogWarning(ex, "Failed to index item {ItemId} ({ItemName})", item.Id, item.Name);
-
-                        try
-                        {
-                            await _store.ReplaceItemAsync(
-                                new IndexedItemRecord
-                                {
-                                    ItemId = item.Id,
-                                    ItemType = item is Episode ? "Episode" : "Movie",
-                                    ParentId = item is Episode ep2 && ep2.SeriesId != Guid.Empty ? ep2.SeriesId : null,
-                                    LastIndexedUtc = DateTimeOffset.UtcNow,
-                                    IndexStatus = "Failed",
-                                    LastError = Truncate(ex.Message, 500)
-                                },
-                                Array.Empty<AudioTrackRecord>(),
-                                CancellationToken.None).ConfigureAwait(false);
-                        }
-                        catch (Exception innerEx)
-                        {
-                            _logger.LogWarning(innerEx, "Could not record failure for item {ItemId}", item.Id);
-                        }
+                        lastError = lastError ?? $"Item {item.Id} failed to index; see per-item record.";
                     }
 
                     processed++;

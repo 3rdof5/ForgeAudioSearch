@@ -123,6 +123,12 @@ public interface ICodecIndexStore
     /// <returns>Sample item ids.</returns>
     Task<IReadOnlyList<Guid>> GetSampleItemIdsAsync(int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>Deletes all indexed data for an item (track rows and item row).</summary>
+    /// <param name="itemId">The item id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task DeleteItemAsync(Guid itemId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Gets distinct item ids that own at least one audio track with any of
     /// the supplied codec keys (ANY/OR semantics), optionally limited to
