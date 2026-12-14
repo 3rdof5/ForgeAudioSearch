@@ -1,51 +1,53 @@
-{
-  "guid": "6bc6f03a-8073-4d60-94e5-80a5b92d282d",
-  "name": "Forge Audio Search",
-  "overview": "Audio Codec Search for movies and TV shows",
-  "description": "Indexes audio-stream metadata for movies and TV episodes and provides a dedicated Audio Codec Search page \u2014 find titles by the audio codecs in their tracks (TrueHD, DTS-HD MA, E-AC-3, FLAC and more). Requires the Plugin Pages plugin for the navigation entry.",
-  "owner": "3rdof5",
-  "category": "Metadata",
-  "imageUrl": "https://raw.githubusercontent.com/3rdof5/ForgeAudioSearch/main/art/logo.png",
-  "versions": [
-    {
-      "version": "1.0.0.0",
-      "changelog": "See the release notes for details.",
-      "targetAbi": "12.0.0.0",
-      "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
-      "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
-      "timestamp": "2026-12-14T18:08:47"
-    },
-    {
-      "version": "1.0.0.0",
-      "changelog": "See the release notes for details.",
-      "targetAbi": "12.1.0.0",
-      "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
-      "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
-      "timestamp": "2026-12-14T18:08:47"
-    },
-    {
-      "version": "1.0.0.0",
-      "changelog": "See the release notes for details.",
-      "targetAbi": "12.2.0.0",
-      "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
-      "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
-      "timestamp": "2026-12-14T18:08:47"
-    },
-    {
-      "version": "1.0.0.0",
-      "changelog": "See the release notes for details.",
-      "targetAbi": "12.3.0.0",
-      "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
-      "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
-      "timestamp": "2026-12-14T18:08:47"
-    },
-    {
-      "version": "1.0.0.0",
-      "changelog": "See the release notes for details.",
-      "targetAbi": "12.4.0.0",
-      "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
-      "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
-      "timestamp": "2026-12-14T18:08:47"
-    }
-  ]
-}
+[
+  {
+    "guid": "6bc6f03a-8073-4d60-94e5-80a5b92d282d",
+    "name": "Forge Audio Search",
+    "overview": "Audio Codec Search for movies and TV shows",
+    "description": "Indexes audio-stream metadata for movies and TV episodes and provides a dedicated Audio Codec Search page \u2014 find titles by the audio codecs in their tracks (TrueHD, DTS-HD MA, E-AC-3, FLAC and more). Requires the Plugin Pages plugin for the navigation entry.",
+    "owner": "3rdof5",
+    "category": "Metadata",
+    "imageUrl": "https://raw.githubusercontent.com/3rdof5/ForgeAudioSearch/main/art/logo.png",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
+        "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
+        "timestamp": "2026-12-14T18:14:23"
+      },
+      {
+        "version": "1.0.0.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
+        "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
+        "timestamp": "2026-12-14T18:14:23"
+      },
+      {
+        "version": "1.0.0.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
+        "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
+        "timestamp": "2026-12-14T18:14:23"
+      },
+      {
+        "version": "1.0.0.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.3.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
+        "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
+        "timestamp": "2026-12-14T18:14:23"
+      },
+      {
+        "version": "1.0.0.0",
+        "changelog": "See the release notes for details.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/3rdof5/ForgeAudioSearch/releases/download/v1.0.0/ForgeAudioSearch-1.0.0.zip",
+        "checksum": "52FB3C1BC01408757B5B42E1E584202F77671BACAF5BC6E5CC779B4494C74BAB",
+        "timestamp": "2026-12-14T18:14:23"
+      }
+    ]
+  }
+]
