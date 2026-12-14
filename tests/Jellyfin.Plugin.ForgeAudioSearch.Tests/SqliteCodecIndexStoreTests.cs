@@ -1,6 +1,7 @@
 using Jellyfin.Plugin.ForgeAudioSearch.Models;
 using Jellyfin.Plugin.ForgeAudioSearch.Storage;
 using MediaBrowser.Common.Configuration;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
