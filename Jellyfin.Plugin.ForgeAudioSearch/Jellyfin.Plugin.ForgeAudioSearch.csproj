@@ -45,10 +45,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- Shipped as real files next to the plugin DLL: Jellyfin serves the
-             Dashboard plugin image from the plugin folder via meta.json imagePath. -->
+        <!-- logo.png ships as a real file next to the plugin DLL. Do NOT ship
+             meta.json: imagePath must be an absolute, install-specific path
+             (relative paths abort Jellyfin startup). The imagePath line is
+             added post-deploy; the Phase 5 repository manifest (imageUrl)
+             replaces this step for catalogue installs. -->
         <None Include="logo.png" CopyToOutputDirectory="PreserveNewest" />
-        <None Include="meta.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>
