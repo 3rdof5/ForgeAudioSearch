@@ -137,38 +137,62 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
             await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-            var removed = 0;
+            // Stage the retained ids in a temp table so the delete compares
+            // against the complete set (per-chunk NOT IN deletes would remove
+            // rows belonging to items in other chunks).
+            await using (var create = connection.CreateCommand())
+            {
+                create.Transaction = tx;
+                create.CommandText = "CREATE TEMP TABLE IF NOT EXISTS RetainedIds (ItemId TEXT PRIMARY KEY)";
+                await create.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
 
-            // Chunk the id list to keep SQL parameter counts bounded.
+            await using (var clear = connection.CreateCommand())
+            {
+                clear.Transaction = tx;
+                clear.CommandText = "DELETE FROM RetainedIds";
+                await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             var ids = retainedItemIds.Select(id => id.ToString("N")).ToList();
             const int chunkSize = 900;
             for (var offset = 0; offset < ids.Count; offset += chunkSize)
             {
                 var chunk = ids.Skip(offset).Take(chunkSize).ToList();
 
-                await using (var del = connection.CreateCommand())
+                await using var insert = connection.CreateCommand();
+                insert.Transaction = tx;
+                insert.CommandText = "INSERT OR IGNORE INTO RetainedIds (ItemId) VALUES " +
+                    string.Join(",", chunk.Select((_, i) => "(@i" + i + ")"));
+                for (var i = 0; i < chunk.Count; i++)
                 {
-                    del.Transaction = tx;
-                    del.CommandText = "DELETE FROM AudioTracks WHERE ItemId NOT IN (" + string.Join(",", chunk.Select((_, i) => "@r" + i)) + ")";
-                    for (var i = 0; i < chunk.Count; i++)
-                    {
-                        del.Parameters.AddWithValue("@r" + i, chunk[i]);
-                    }
-
-                    removed += await del.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                    insert.Parameters.AddWithValue("@i" + i, chunk[i]);
                 }
 
-                await using (var delItems = connection.CreateCommand())
-                {
-                    delItems.Transaction = tx;
-                    delItems.CommandText = "DELETE FROM IndexedItems WHERE ItemId NOT IN (" + string.Join(",", chunk.Select((_, i) => "@r" + i)) + ")";
-                    for (var i = 0; i < chunk.Count; i++)
-                    {
-                        delItems.Parameters.AddWithValue("@r" + i, chunk[i]);
-                    }
+                await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
 
-                    await delItems.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                }
+            var removed = 0;
+
+            await using (var del = connection.CreateCommand())
+            {
+                del.Transaction = tx;
+                del.CommandText = "DELETE FROM AudioTracks WHERE ItemId NOT IN (SELECT ItemId FROM RetainedIds)";
+                removed += await del.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using (var delItems = connection.CreateCommand())
+            {
+                delItems.Transaction = tx;
+                delItems.CommandText = "DELETE FROM IndexedItems WHERE ItemId NOT IN (SELECT ItemId FROM RetainedIds)";
+                await delItems.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using (var drop = connection.CreateCommand())
+            {
+                drop.Transaction = tx;
+                drop.CommandText = "DROP TABLE IF EXISTS RetainedIds";
+                await drop.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);

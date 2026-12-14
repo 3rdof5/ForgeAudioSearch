@@ -144,6 +144,37 @@ public class SqliteCodecIndexStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task PurgeExcept_RemovesOnlyUnretainedItems_AcrossChunks()
+    {
+        // 950 items forces multiple chunks (chunk size 900) — a regression test
+        // for the per-chunk NOT IN purge bug that deleted retained rows in
+        // other chunks.
+        var retained = new List<Guid>();
+        var stale = new List<Guid>();
+        for (var i = 0; i < 950; i++)
+        {
+            var id = Guid.NewGuid();
+            retained.Add(id);
+            await _store.ReplaceItemAsync(ItemRecord(id), [Track(id, "truehd")]);
+        }
+
+        for (var i = 0; i < 5; i++)
+        {
+            var id = Guid.NewGuid();
+            stale.Add(id);
+            await _store.ReplaceItemAsync(ItemRecord(id), [Track(id, "aac")]);
+        }
+
+        var removed = await _store.PurgeExceptAsync(retained);
+
+        Assert.Equal(5, removed);
+        var matchingAac = await _store.GetMatchingItemIdsAsync(["aac"]);
+        Assert.Empty(matchingAac);
+        var matchingTruehd = await _store.GetMatchingItemIdsAsync(["truehd"]);
+        Assert.Equal(950, matchingTruehd.Count);
+    }
+
+    [Fact]
     public async Task Initialize_IsRepeatable_AndPreservesData()
     {
         var id = Guid.NewGuid();
