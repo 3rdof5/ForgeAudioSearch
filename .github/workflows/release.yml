@@ -16,6 +16,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pv: ${{ steps.version.outputs.pv }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,6 +26,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build universal package
+        id: version
         env:
           RAW_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
         run: |
@@ -31,7 +34,7 @@ jobs:
           # Pad to 4 segments (Jellyfin convention) once, used everywhere.
           PV="${RAW_VERSION#v}"
           while [ "$(echo "$PV" | awk -F. '{print NF}')" -lt 4 ]; do PV="$PV.0"; done
-          echo "PV=$PV" >> "$GITHUB_ENV"
+          echo "pv=$PV" >> "$GITHUB_OUTPUT"
           build/package.sh "$PV"
 
       - uses: actions/upload-artifact@v4
@@ -64,7 +67,7 @@ jobs:
 
       - name: Update manifest.json
         env:
-          PV: ${{ env.PV }}
+          PV: ${{ needs.build.outputs.pv }}
         run: |
           python3 build/update-manifest.py "$PV" \
             "ForgeAudioSearch-$PV.zip" \
