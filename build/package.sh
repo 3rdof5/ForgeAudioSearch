@@ -48,6 +48,34 @@ rm -f *.pdb
 # meta.json without imagePath on first boot.
 rm -f meta.json
 
+# Prune pruned-out dependencies from deps.json so the plugin loader does
+# not expect them inside the plugin folder — at runtime they resolve from
+# the server process (Jellyfin 12 provides Microsoft.Data.Sqlite,
+# SQLitePCLRaw and Newtonsoft itself).
+python3 - << 'EOF'
+import json
+
+path = "Jellyfin.Plugin.ForgeAudioSearch.deps.json"
+data = json.load(open(path))
+prune = ("Microsoft.Data.Sqlite", "SQLitePCLRaw.bundle_e_sqlite3",
+         "SQLitePCLRaw.lib.e_sqlite3", "SQLitePCLRaw.core",
+         "SQLitePCLRaw.provider.e_sqlite3")
+
+for target in data.get("targets", {}).values():
+    for name in [n for n in target if n.split("/")[0] in prune]:
+        del target[name]
+    for entry in target.values():
+        deps = entry.get("dependencies", {})
+        for name in [n for n in deps if n.split("/")[0] in prune]:
+            del deps[name]
+
+for lib in [n for n in list(data.get("libraries", {})) if n.split("/")[0] in prune]:
+    del data["libraries"][lib]
+
+json.dump(data, open(path, "w"), indent=2)
+print("deps.json pruned")
+EOF
+
 ZIP="$OUT/Release-$ABI.zip"
 rm -f "$ZIP" "$ZIP.sha256"
 zip -qr "$ZIP" .
