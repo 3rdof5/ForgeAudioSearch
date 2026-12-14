@@ -62,9 +62,12 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: |
-          python3 build/update-manifest.py "$VERSION" \
-            build/artifacts/ForgeAudioSearch-*.zip \
-            <(echo "See the release notes for details.")
+          # Plugin version padded to 4 segments (Jellyfin convention).
+          PV="${VERSION#v}"
+          while [ "$(echo "$PV" | awk -F. '{print NF}')" -lt 4 ]; do PV="$PV.0"; done
+          python3 build/update-manifest.py "$PV" "$VERSION" \
+            "ForgeAudioSearch-$PV.zip" \
+            "build/artifacts/ForgeAudioSearch-$PV.zip.sha256"
 
       - name: Commit manifest update
         env:
@@ -74,4 +77,4 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add manifest.json
           git commit -m "Release $VERSION: update manifest" || echo "nothing to commit"
-          git push
+          git push origin HEAD:main
