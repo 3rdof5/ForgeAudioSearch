@@ -1,5 +1,6 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Enums;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.ForgeAudioSearch.Models;
 using Jellyfin.Plugin.ForgeAudioSearch.Storage;
 using MediaBrowser.Controller;
@@ -8,6 +9,7 @@ using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
+using MediaBrowser.Controller.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.ForgeAudioSearch.Services;
@@ -22,6 +24,13 @@ namespace Jellyfin.Plugin.ForgeAudioSearch.Services;
 public sealed class SearchService
 {
     private const int MaxPageSize = 200;
+
+    /// <summary>
+    /// Cap for the normalized in-memory title scan (it loads the whole
+    /// codec-matched set). Above this, title searches rely on the library's
+    /// literal contains-match only.
+    /// </summary>
+    private const int MaxInMemoryScanSize = 20_000;
 
     private readonly ICodecIndexStore _store;
     private readonly ILibraryManager _libraryManager;
@@ -45,6 +54,22 @@ public sealed class SearchService
         _libraryManager = libraryManager;
         _coordinator = coordinator;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Normalizes a string for title matching: lowercase, alphanumeric-only.
+    /// Lets "spiderman" match "Spider-Man: No Way Home".
+    /// </summary>
+    /// <param name="value">The raw value.</param>
+    /// <returns>The normalized value.</returns>
+    public static string NormalizeForSearch(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        return new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
     }
 
     /// <summary>
@@ -79,23 +104,6 @@ public sealed class SearchService
     }
 
     /// <summary>
-    /// Normalizes a string for title matching: lowercase, alphanumeric-only.
-    /// Lets "spiderman" match "Spider-Man: No Way Home" (spec §3.2 title
-    /// search usability).
-    /// </summary>
-    /// <param name="value">The raw value.</param>
-    /// <returns>The normalized value.</returns>
-    public static string NormalizeForSearch(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        return new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-    }
-
-    /// <summary>
     /// Executes a codec search. Codec selection uses ANY/OR semantics
     /// (spec §6.2): an item matches when at least one track matches at
     /// least one selected codec (plus optional language/channel refinements).
@@ -111,183 +119,277 @@ public sealed class SearchService
         var summary = await _coordinator.GetSummaryAsync(cancellationToken).ConfigureAwait(false);
         var user = auth.User; // null for API keys = administrator scope.
         var limit = request.EffectiveLimit;
-
-        int movieTotal;
-        int seriesTotal;
+        var term = request.SearchTerm?.Trim();
 
         var wantMovies = request.IncludeItemTypes.Count == 0 || request.IncludeItemTypes.Contains("Movie", StringComparer.OrdinalIgnoreCase);
         var wantSeries = request.IncludeItemTypes.Count == 0 || request.IncludeItemTypes.Contains("Series", StringComparer.OrdinalIgnoreCase);
+        var mergedMode = wantMovies && wantSeries;
 
-        var codecKeys = request.Codecs;
-        var results = new List<CodecSearchItem>();
+        List<CodecSearchItem> movieItems = [];
+        int movieTotal = 0;
+        List<CodecSearchItem> seriesItems = [];
+        int seriesTotal = 0;
 
         if (wantMovies)
         {
             var matchingIds = await _store.GetMatchingItemIdsAsync(
-                codecKeys, ["Movie"], request.Language, request.Channels, cancellationToken).ConfigureAwait(false);
+                request.Codecs, ["Movie"], request.Language, request.Channels, cancellationToken).ConfigureAwait(false);
 
-            if (matchingIds.Count > 0)
-            {
-                if (wantSeries)
-                {
-                    // Combined movie+series requests merge both result sets
-                    // (no query-level pagination); filter/sort/page in memory.
-                    var all = _libraryManager.GetItemsResult(new InternalItemsQuery
-                    {
-                        User = user,
-                        IncludeItemTypes = [BaseItemKind.Movie],
-                        ItemIds = matchingIds.ToArray(),
-                        Years = request.Years.ToArray(),
-                        Recursive = true
-                    });
-
-                    results.AddRange(ToMovieItems(all.Items, codecKeys));
-                    movieTotal = all.TotalRecordCount;
-                }
-                else if (!string.IsNullOrEmpty(request.SearchTerm))
-                {
-                    // Title filtering is done in memory with normalized
-                    // comparison so "spiderman" matches "Spider-Man" etc.
-                    var all = _libraryManager.GetItemsResult(new InternalItemsQuery
-                    {
-                        User = user,
-                        IncludeItemTypes = [BaseItemKind.Movie],
-                        ItemIds = matchingIds.ToArray(),
-                        Years = request.Years.ToArray(),
-                        OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
-                        Recursive = true
-                    });
-
-                    var term = NormalizeForSearch(request.SearchTerm);
-                    var filtered = all.Items
-                        .Where(i => NormalizeForSearch(i.Name).Contains(term, StringComparison.Ordinal))
-                        .ToList();
-
-                    movieTotal = filtered.Count;
-                    results.AddRange(ToMovieItems(
-                        filtered.Skip(request.StartIndex).Take(limit),
-                        codecKeys));
-                }
-                else
-                {
-                    var page = _libraryManager.GetItemsResult(new InternalItemsQuery
-                    {
-                        User = user,
-                        IncludeItemTypes = [BaseItemKind.Movie],
-                        ItemIds = matchingIds.ToArray(),
-                        Years = request.Years.ToArray(),
-                        OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
-                        StartIndex = request.StartIndex,
-                        Limit = limit,
-                        Recursive = true
-                    });
-
-                    results.AddRange(ToMovieItems(page.Items, codecKeys));
-                    movieTotal = page.TotalRecordCount;
-                }
-            }
-            else
-            {
-                movieTotal = 0;
-            }
-        }
-        else
-        {
-            movieTotal = 0;
+            (movieItems, movieTotal) = SearchMoviesAsync(
+                matchingIds, request, user, limit, term, mergedMode);
         }
 
         if (wantSeries)
         {
             var seriesCounts = await _store.GetEpisodeCountsBySeriesAsync(
-                codecKeys, request.Language, request.Channels, cancellationToken).ConfigureAwait(false);
+                request.Codecs, request.Language, request.Channels, cancellationToken).ConfigureAwait(false);
 
-            if (seriesCounts.Count > 0)
-            {
-                var countMap = seriesCounts.ToDictionary(c => c.SeriesId, c => c.EpisodeCount);
-
-                var query = new InternalItemsQuery
-                {
-                    User = user,
-                    IncludeItemTypes = [BaseItemKind.Series],
-                    ItemIds = countMap.Keys.ToArray(),
-                    OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
-                    Recursive = true
-                };
-
-                if (wantMovies)
-                {
-                    var allSeries = _libraryManager.GetItemsResult(query);
-                    results.AddRange(ToSeriesItems(allSeries.Items, countMap));
-                    seriesTotal = allSeries.TotalRecordCount;
-                }
-                else if (!string.IsNullOrEmpty(request.SearchTerm))
-                {
-                    // Normalized in-memory title matching (see movie branch).
-                    var allSeries = _libraryManager.GetItemsResult(query);
-                    var term = NormalizeForSearch(request.SearchTerm);
-                    var filtered = allSeries.Items
-                        .Where(i => NormalizeForSearch(i.Name).Contains(term, StringComparison.Ordinal))
-                        .ToList();
-
-                    seriesTotal = filtered.Count;
-                    results.AddRange(ToSeriesItems(
-                        filtered.Skip(request.StartIndex).Take(limit),
-                        countMap));
-                }
-                else
-                {
-                    query.StartIndex = request.StartIndex;
-                    query.Limit = limit;
-                    var page = _libraryManager.GetItemsResult(query);
-                    results.AddRange(ToSeriesItems(page.Items, countMap));
-                    seriesTotal = page.TotalRecordCount;
-                }
-            }
-            else
-            {
-                seriesTotal = 0;
-            }
-        }
-        else
-        {
-            seriesTotal = 0;
+            (seriesItems, seriesTotal) = SearchSeriesAsync(
+                seriesCounts, request, user, limit, term, mergedMode);
         }
 
-        var total = movieTotal + seriesTotal;
+        List<CodecSearchItem> results;
+        int total;
 
-        if (wantMovies && wantSeries)
+        if (mergedMode)
         {
-            // Normalized title filter over the merged set, then global sort
-            // and pagination.
-            if (!string.IsNullOrEmpty(request.SearchTerm))
-            {
-                var term = NormalizeForSearch(request.SearchTerm);
-                results = results
-                    .Where(i => NormalizeForSearch(i.Name).Contains(term, StringComparison.Ordinal))
-                    .ToList();
-            }
-
+            results = [.. movieItems, .. seriesItems];
             results = SortMerged(results, request.SortBy, request.SortOrder);
             total = results.Count;
             results = results.Skip(request.StartIndex).Take(limit).ToList();
+        }
+        else if (wantMovies)
+        {
+            results = movieItems;
+            total = movieTotal;
+        }
+        else
+        {
+            results = seriesItems;
+            total = seriesTotal;
         }
 
         return new CodecSearchResponse
         {
             Items = results,
             StartIndex = request.StartIndex,
-            Limit = request.Limit,
+            Limit = limit,
             TotalRecordCount = total,
             IndexStatus = summary.Status.ToString(),
             LastScanCompletedUtc = summary.LastScanCompletedUtc
         };
     }
 
+    private (List<CodecSearchItem> Items, int Total) SearchMoviesAsync(
+        IReadOnlyList<Guid> matchingIds,
+        CodecSearchRequest request,
+        User? user,
+        int limit,
+        string? term,
+        bool mergedMode)
+    {
+        if (matchingIds.Count == 0)
+        {
+            return ([], 0);
+        }
+
+        if (mergedMode || term is null)
+        {
+            // Merged mode loads full sets (global sort/page happens after
+            // the merge). Without a term, single-type requests use
+            // query-level pagination.
+            var all = _libraryManager.GetItemsResult(new InternalItemsQuery
+            {
+                User = user,
+                IncludeItemTypes = [BaseItemKind.Movie],
+                ItemIds = matchingIds.ToArray(),
+                SearchTerm = term,
+                Years = request.Years.ToArray(),
+                OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+                Recursive = true
+            });
+
+            if (!mergedMode)
+            {
+                return (
+                    ToMovieItems(all.Items, request.Codecs),
+                    all.TotalRecordCount);
+            }
+
+            // Merged mode with a term: if the literal filter found nothing,
+            // try the normalized scan before giving up.
+            var items = all.Items.ToList();
+            var total = all.TotalRecordCount;
+            if (total == 0 && matchingIds.Count <= MaxInMemoryScanSize)
+            {
+                var full = _libraryManager.GetItemsResult(new InternalItemsQuery
+                {
+                    User = user,
+                    IncludeItemTypes = [BaseItemKind.Movie],
+                    ItemIds = matchingIds.ToArray(),
+                    Years = request.Years.ToArray(),
+                    OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+                    Recursive = true
+                });
+
+                var norm = NormalizeForSearch(term);
+                items = full.Items
+                    .Where(i => NormalizeForSearch(i.Name).Contains(norm, StringComparison.Ordinal))
+                    .ToList();
+                total = items.Count;
+            }
+
+            return (ToMovieItems(items, request.Codecs), total);
+        }
+
+        // Single-type search with a term: fast path (literal contains,
+        // query-level pagination) first; normalized in-memory fallback only
+        // when the fast path finds nothing.
+        var page = _libraryManager.GetItemsResult(new InternalItemsQuery
+        {
+            User = user,
+            IncludeItemTypes = [BaseItemKind.Movie],
+            ItemIds = matchingIds.ToArray(),
+            SearchTerm = term,
+            Years = request.Years.ToArray(),
+            OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+            StartIndex = request.StartIndex,
+            Limit = limit,
+            Recursive = true
+        });
+
+        if (page.TotalRecordCount > 0)
+        {
+            return (ToMovieItems(page.Items, request.Codecs), page.TotalRecordCount);
+        }
+
+        if (matchingIds.Count > MaxInMemoryScanSize)
+        {
+            _logger.LogWarning(
+                "Title search fallback skipped: {Count} codec-matched movies exceed the in-memory scan cap.",
+                matchingIds.Count);
+            return ([], 0);
+        }
+
+        var everything = _libraryManager.GetItemsResult(new InternalItemsQuery
+        {
+            User = user,
+            IncludeItemTypes = [BaseItemKind.Movie],
+            ItemIds = matchingIds.ToArray(),
+            Years = request.Years.ToArray(),
+            OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+            Recursive = true
+        });
+
+        var normalizedTerm = NormalizeForSearch(term);
+        var filtered = everything.Items
+            .Where(i => NormalizeForSearch(i.Name).Contains(normalizedTerm, StringComparison.Ordinal))
+            .ToList();
+
+        return (
+            ToMovieItems(filtered.Skip(request.StartIndex).Take(limit), request.Codecs),
+            filtered.Count);
+    }
+
+    private (List<CodecSearchItem> Items, int Total) SearchSeriesAsync(
+        IReadOnlyList<SeriesEpisodeCount> seriesCounts,
+        CodecSearchRequest request,
+        User? user,
+        int limit,
+        string? term,
+        bool mergedMode)
+    {
+        if (seriesCounts.Count == 0)
+        {
+            return ([], 0);
+        }
+
+        var countMap = seriesCounts.ToDictionary(c => c.SeriesId, c => c.EpisodeCount);
+
+        if (mergedMode || term is null)
+        {
+            var all = _libraryManager.GetItemsResult(new InternalItemsQuery
+            {
+                User = user,
+                IncludeItemTypes = [BaseItemKind.Series],
+                ItemIds = countMap.Keys.ToArray(),
+                SearchTerm = term,
+                OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+                Recursive = true
+            });
+
+            if (!mergedMode)
+            {
+                return (ToSeriesItems(all.Items, countMap), all.TotalRecordCount);
+            }
+
+            var items = all.Items.ToList();
+            var total = all.TotalRecordCount;
+            if (total == 0 && !string.IsNullOrEmpty(term))
+            {
+                // Series sets are small; the normalized fallback is always safe.
+                var full = _libraryManager.GetItemsResult(new InternalItemsQuery
+                {
+                    User = user,
+                    IncludeItemTypes = [BaseItemKind.Series],
+                    ItemIds = countMap.Keys.ToArray(),
+                    OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+                    Recursive = true
+                });
+
+                var norm = NormalizeForSearch(term);
+                items = full.Items
+                    .Where(i => NormalizeForSearch(i.Name).Contains(norm, StringComparison.Ordinal))
+                    .ToList();
+                total = items.Count;
+            }
+
+            return (ToSeriesItems(items, countMap), total);
+        }
+
+        // Single-type search with a term: fast path first, normalized
+        // fallback second (series sets are small).
+        var page = _libraryManager.GetItemsResult(new InternalItemsQuery
+        {
+            User = user,
+            IncludeItemTypes = [BaseItemKind.Series],
+            ItemIds = countMap.Keys.ToArray(),
+            SearchTerm = term,
+            OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+            StartIndex = request.StartIndex,
+            Limit = limit,
+            Recursive = true
+        });
+
+        if (page.TotalRecordCount > 0)
+        {
+            return (ToSeriesItems(page.Items, countMap), page.TotalRecordCount);
+        }
+
+        var everything = _libraryManager.GetItemsResult(new InternalItemsQuery
+        {
+            User = user,
+            IncludeItemTypes = [BaseItemKind.Series],
+            ItemIds = countMap.Keys.ToArray(),
+            OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+            Recursive = true
+        });
+
+        var normalizedTerm = NormalizeForSearch(term);
+        var filtered = everything.Items
+            .Where(i => NormalizeForSearch(i.Name).Contains(normalizedTerm, StringComparison.Ordinal))
+            .ToList();
+
+        return (
+            ToSeriesItems(filtered.Skip(request.StartIndex).Take(limit), countMap),
+            filtered.Count);
+    }
+
     private List<CodecSearchItem> ToMovieItems(IEnumerable<BaseItem> items, IReadOnlyCollection<string> codecKeys)
     {
         var list = items.ToList();
-        var byId = list.Select(i => i.Id).ToList();
-        var tracks = _store.GetTracksForItemsAsync(byId).ConfigureAwait(false).GetAwaiter().GetResult();
+        var tracks = _store.GetTracksForItemsAsync(list.Select(i => i.Id).ToList())
+            .ConfigureAwait(false).GetAwaiter().GetResult();
 
         var tracksByItem = tracks
             .Where(t => codecKeys.Contains(t.CodecKey))
@@ -301,7 +403,7 @@ public sealed class SearchService
             Name = item.Name ?? string.Empty,
             Year = item.ProductionYear,
             MatchingTracks = tracksByItem.TryGetValue(item.Id, out var t)
-                ? t.Select(x => new MatchingTrack(x.CodecKey, x.DisplayName, x.Language, x.Channels, x.SpatialFormat)).ToList()
+                ? [.. t.Select(x => new MatchingTrack(x.CodecKey, x.DisplayName, x.Language, x.Channels, x.SpatialFormat))]
                 : Array.Empty<MatchingTrack>()
         }).ToList();
     }
