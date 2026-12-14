@@ -18,6 +18,9 @@
     <!-- Required for Plugin Pages' RegisterPage payload (matches the
          proven pattern used by jellyfin-plugin-home-sections). -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <!-- Phase 1: SQLite codec index. Matches the .NET 10 runtime family used
+         by Jellyfin 12.4 (10.0.x). -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

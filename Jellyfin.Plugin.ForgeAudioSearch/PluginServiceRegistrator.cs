@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.ForgeAudioSearch.Services;
+using Jellyfin.Plugin.ForgeAudioSearch.Storage;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Controller;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     /// <inheritdoc />
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
+        serviceCollection.AddSingleton<ICodecIndexStore, SqliteCodecIndexStore>();
+        serviceCollection.AddSingleton<AudioStreamExtractor>();
+        serviceCollection.AddSingleton<IndexingCoordinator>();
+
         serviceCollection.AddHostedService<PageRegistrationHostedService>();
+        serviceCollection.AddHostedService<IndexInitializationHostedService>();
     }
 }

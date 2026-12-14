@@ -1,0 +1,117 @@
+using Jellyfin.Plugin.ForgeAudioSearch.Models;
+
+namespace Jellyfin.Plugin.ForgeAudioSearch.Storage;
+
+/// <summary>
+/// A per-item index outcome row.
+/// </summary>
+public sealed record IndexedItemRecord
+{
+    /// <summary>Gets the item id.</summary>
+    public required Guid ItemId { get; init; }
+
+    /// <summary>Gets the item type ("Movie" or "Episode").</summary>
+    public required string ItemType { get; init; }
+
+    /// <summary>
+    /// Gets the parent id for aggregation (series id for episodes; null for movies).
+    /// </summary>
+    public Guid? ParentId { get; init; }
+
+    /// <summary>Gets the time the item was last indexed.</summary>
+    public required DateTimeOffset LastIndexedUtc { get; init; }
+
+    /// <summary>Gets the item index outcome ("Indexed" or "Failed").</summary>
+    public required string IndexStatus { get; init; }
+
+    /// <summary>Gets a bounded diagnostic error, when the item failed.</summary>
+    public string? LastError { get; init; }
+}
+
+/// <summary>Codec count by distinct item.</summary>
+public sealed record CodecCount(string Key, string DisplayName, int Count);
+
+/// <summary>Persisted index metadata.</summary>
+public sealed record IndexMetadata
+{
+    /// <summary>Gets the schema version.</summary>
+    public required int SchemaVersion { get; init; }
+
+    /// <summary>Gets the UTC time the last scan started, if any.</summary>
+    public DateTimeOffset? LastScanStartedUtc { get; init; }
+
+    /// <summary>Gets the UTC time the last scan completed, if any.</summary>
+    public DateTimeOffset? LastScanCompletedUtc { get; init; }
+
+    /// <summary>Gets the indexer version that last wrote the index.</summary>
+    public required string IndexerVersion { get; init; }
+
+    /// <summary>Gets the persisted overall status name.</summary>
+    public required string OverallStatus { get; init; }
+}
+
+/// <summary>
+/// Abstraction over the SQLite codec index.
+/// </summary>
+public interface ICodecIndexStore
+{
+    /// <summary>
+    /// Initializes the database file, applies schema migrations, and sets
+    /// overall status to NotInitialized if this is a fresh index.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task InitializeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces all indexed data for a single item in one transaction.
+    /// </summary>
+    /// <param name="item">The item outcome record.</param>
+    /// <param name="tracks">The audio tracks for the item (empty when the item failed and has no tracks).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task ReplaceItemAsync(IndexedItemRecord item, IReadOnlyList<AudioTrackRecord> tracks, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes all records for items not in the supplied id set.</summary>
+    /// <param name="retainedItemIds">Item ids to keep.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of items removed.</returns>
+    Task<int> PurgeExceptAsync(IReadOnlyCollection<Guid> retainedItemIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets persisted index metadata.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The metadata.</returns>
+    Task<IndexMetadata> GetMetadataAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Records that a scan has started.</summary>
+    /// <param name="startedUtc">UTC start time.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task SetScanStartedAsync(DateTimeOffset startedUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Records the outcome of a scan.</summary>
+    /// <param name="completedUtc">UTC completion time.</param>
+    /// <param name="status">The resulting overall status.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task SetScanCompletedAsync(DateTimeOffset completedUtc, IndexStatus status, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets codec counts (distinct items) across all indexed item types.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Counts by codec key.</returns>
+    Task<IReadOnlyList<CodecCount>> GetCodecCountsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets distinct item ids that own at least one audio track with any of
+    /// the supplied codec keys (ANY/OR semantics), optionally limited to
+    /// specific item types.
+    /// </summary>
+    /// <param name="codecKeys">Normalized codec keys; must not be empty.</param>
+    /// <param name="itemTypes">Optional item type filter ("Movie", "Episode").</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Matching item ids.</returns>
+    Task<IReadOnlyList<Guid>> GetMatchingItemIdsAsync(
+        IReadOnlyCollection<string> codecKeys,
+        IReadOnlyCollection<string>? itemTypes = null,
+        CancellationToken cancellationToken = default);
+}
