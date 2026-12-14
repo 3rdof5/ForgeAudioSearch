@@ -10,3 +10,4 @@ build/publish-*/
 *.swp
 .DS_Store
 publish/
+forge-audio-search-deploy.zip
