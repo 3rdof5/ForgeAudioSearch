@@ -15,6 +15,9 @@
     <PackageReference Include="Jellyfin.Model" Version="12.4.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
+    <!-- Required for Plugin Pages' RegisterPage payload (matches the
+         proven pattern used by jellyfin-plugin-home-sections). -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -22,5 +25,11 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web\**\*.html" />
+    <EmbeddedResource Include="Web\**\*.css" />
+    <EmbeddedResource Include="Web\**\*.js" />
+  </ItemGroup>
 
 </Project>

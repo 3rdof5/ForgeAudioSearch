@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Audio Codec Search</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+
+        body {
+            margin: 0;
+            padding: 2rem;
+            background: #101014;
+            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin: 0 0 0.5rem;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.5rem;
+            background: #00a4dc33;
+            color: #00a4dc;
+            font-size: 0.8rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .session {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            background: #1a1a1f;
+            border: 1px solid #2a2a30;
+            font-size: 0.9rem;
+        }
+
+        .error { color: #ff6b6b; }
+        code { color: #00a4dc; }
+    </style>
+</head>
+<body>
+    <span class="badge">Phase 0 placeholder</span>
+    <h1>Audio Codec Search</h1>
+    <p>
+        Placeholder page for <strong>Forge Audio Search</strong>. If you can see this page in
+        Jellyfin's navigation, the Plugin Pages registration spike works.
+        Search controls and results arrive in Phase 4.
+    </p>
+    <div class="session" id="session-info">Checking authenticated session&hellip;</div>
+    <script>
+        // Proves the page runs inside Jellyfin's authenticated web session by
+        // resolving the current user through the host client's ApiClient.
+        (function () {
+            var el = document.getElementById('session-info');
+            try {
+                var api = window.parent && window.parent.ApiClient;
+                if (!api) {
+                    el.innerHTML = '<span class="error">Could not reach the host client (window.parent.ApiClient unavailable).</span>';
+                    return;
+                }
+                api.getCurrentUser().then(function (user) {
+                    el.innerHTML = 'Authenticated as <code>' + user.Name + '</code>';
+                }).catch(function (err) {
+                    el.innerHTML = '<span class="error">Session lookup failed: ' + err + '</span>';
+                });
+            } catch (e) {
+                el.innerHTML = '<span class="error">Error: ' + e + '</span>';
+            }
+        })();
+    </script>
+</body>
+</html>

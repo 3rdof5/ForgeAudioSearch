@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.ForgeAudioSearch.Services;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Controller;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     /// <inheritdoc />
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
-        // Phase 0: no plugin services yet.
+        serviceCollection.AddHostedService<PageRegistrationHostedService>();
     }
 }
