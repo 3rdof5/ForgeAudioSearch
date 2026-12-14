@@ -15,6 +15,10 @@
     <PackageReference Include="Jellyfin.Model" Version="12.4.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
+    <!-- SortOrder enum (12.x database layer). -->
+    <PackageReference Include="Jellyfin.Database.Implementations" Version="12.4.0">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
     <!-- Required for Plugin Pages' RegisterPage payload (matches the
          proven pattern used by jellyfin-plugin-home-sections). -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />

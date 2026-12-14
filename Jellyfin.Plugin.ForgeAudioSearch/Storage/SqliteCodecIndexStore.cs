@@ -300,22 +300,81 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<CodecCount>> GetCodecCountsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CodecCount>> GetCodecCountsAsync(IReadOnlyCollection<Guid>? itemIdsFilter = null, CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT CodecKey, MAX(DisplayName) AS DisplayName, COUNT(DISTINCT ItemId) AS ItemCount
-            FROM AudioTracks
-            GROUP BY CodecKey
-            ORDER BY ItemCount DESC
-            """;
+
+        if (itemIdsFilter is { Count: > 0 })
+        {
+            // Stage the accessible item ids in a temp table so counts only
+            // include content the requesting user can access.
+            await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await using (var create = connection.CreateCommand())
+            {
+                create.Transaction = tx;
+                create.CommandText = "CREATE TEMP TABLE IF NOT EXISTS ScopeIds (ItemId TEXT PRIMARY KEY)";
+                await create.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using (var clear = connection.CreateCommand())
+            {
+                clear.Transaction = tx;
+                clear.CommandText = "DELETE FROM ScopeIds";
+                await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var ids = itemIdsFilter.Select(id => id.ToString("N")).ToList();
+            const int chunkSize = 900;
+            for (var offset = 0; offset < ids.Count; offset += chunkSize)
+            {
+                var chunk = ids.Skip(offset).Take(chunkSize).ToList();
+                await using var insert = connection.CreateCommand();
+                insert.Transaction = tx;
+                insert.CommandText = "INSERT OR IGNORE INTO ScopeIds (ItemId) VALUES " + string.Join(",", chunk.Select((_, i) => "(@s" + i + ")"));
+                for (var i = 0; i < chunk.Count; i++)
+                {
+                    insert.Parameters.AddWithValue("@s" + i, chunk[i]);
+                }
+
+                await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else if (itemIdsFilter is not null && itemIdsFilter.Count == 0)
+        {
+            // Empty scope: nothing is accessible.
+            return Array.Empty<CodecCount>();
+        }
+
+        command.CommandText = itemIdsFilter is { Count: > 0 }
+            ? """
+              SELECT CodecKey, MAX(DisplayName) AS DisplayName, COUNT(DISTINCT ItemId) AS ItemCount
+              FROM AudioTracks
+              WHERE ItemId IN (SELECT ItemId FROM ScopeIds)
+              GROUP BY CodecKey
+              ORDER BY ItemCount DESC
+              """
+            : """
+              SELECT CodecKey, MAX(DisplayName) AS DisplayName, COUNT(DISTINCT ItemId) AS ItemCount
+              FROM AudioTracks
+              GROUP BY CodecKey
+              ORDER BY ItemCount DESC
+              """;
 
         var results = new List<CodecCount>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             results.Add(new CodecCount(reader.GetString(0), reader.GetString(1), reader.GetInt32(2)));
+        }
+
+        if (itemIdsFilter is { Count: > 0 })
+        {
+            await using var drop = connection.CreateCommand();
+            drop.CommandText = "DROP TABLE IF EXISTS ScopeIds";
+            await drop.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return results;
@@ -403,6 +462,8 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
     public async Task<IReadOnlyList<Guid>> GetMatchingItemIdsAsync(
         IReadOnlyCollection<string> codecKeys,
         IReadOnlyCollection<string>? itemTypes = null,
+        string? language = null,
+        int? channels = null,
         CancellationToken cancellationToken = default)
     {
         if (codecKeys.Count == 0)
@@ -437,6 +498,18 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
             sql += " AND ItemType IN (" + string.Join(",", typeParams) + ")";
         }
 
+        if (!string.IsNullOrEmpty(language))
+        {
+            sql += " AND Language = @lang";
+            command.Parameters.AddWithValue("@lang", language);
+        }
+
+        if (channels is not null)
+        {
+            sql += " AND Channels = @ch";
+            command.Parameters.AddWithValue("@ch", channels.Value);
+        }
+
         command.CommandText = sql;
 
         var results = new List<Guid>();
@@ -444,6 +517,119 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             results.Add(Guid.ParseExact(reader.GetString(0), "N"));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SeriesEpisodeCount>> GetEpisodeCountsBySeriesAsync(
+        IReadOnlyCollection<string> codecKeys,
+        string? language = null,
+        int? channels = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (codecKeys.Count == 0)
+        {
+            throw new ArgumentException("At least one codec key is required.", nameof(codecKeys));
+        }
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+
+        var codecParams = new List<string>();
+        var i = 0;
+        foreach (var key in codecKeys)
+        {
+            var name = "@k" + i++;
+            codecParams.Add(name);
+            command.Parameters.AddWithValue(name, key);
+        }
+
+        var sql = """
+            SELECT ii.ParentId, COUNT(DISTINCT a.ItemId) AS EpisodeCount
+            FROM AudioTracks a
+            JOIN IndexedItems ii ON a.ItemId = ii.ItemId
+            WHERE a.CodecKey IN (LIST) AND ii.ItemType = 'Episode' AND ii.ParentId IS NOT NULL
+            GROUP BY ii.ParentId
+            """;
+        sql = sql.Replace("LIST", string.Join(",", codecParams));
+
+        if (!string.IsNullOrEmpty(language))
+        {
+            sql = sql.Replace("GROUP BY", " AND a.Language = @lang GROUP BY");
+            command.Parameters.AddWithValue("@lang", language);
+        }
+
+        if (channels is not null)
+        {
+            sql = sql.Replace("GROUP BY", " AND a.Channels = @ch GROUP BY");
+            command.Parameters.AddWithValue("@ch", channels.Value);
+        }
+
+        command.CommandText = sql;
+
+        var results = new List<SeriesEpisodeCount>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new SeriesEpisodeCount(
+                Guid.ParseExact(reader.GetString(0), "N"),
+                reader.GetInt32(1)));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AudioTrackRecord>> GetTracksForItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)
+    {
+        if (itemIds.Count == 0)
+        {
+            return Array.Empty<AudioTrackRecord>();
+        }
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+
+        var idParams = new List<string>();
+        var i = 0;
+        foreach (var id in itemIds)
+        {
+            var name = "@i" + i++;
+            idParams.Add(name);
+            command.Parameters.AddWithValue(name, id.ToString("N"));
+        }
+
+        command.CommandText = """
+            SELECT ItemId, ItemType, MediaSourceId, StreamIndex, CodecRaw, CodecKey, DisplayName,
+                   Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary
+            FROM AudioTracks
+            WHERE ItemId IN (LIST)
+            ORDER BY ItemId, MediaSourceId, StreamIndex
+            """.Replace("LIST", string.Join(",", idParams));
+
+        var results = new List<AudioTrackRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new AudioTrackRecord
+            {
+                ItemId = Guid.ParseExact(reader.GetString(0), "N"),
+                ItemType = reader.GetString(1),
+                MediaSourceId = reader.GetString(2),
+                StreamIndex = reader.GetInt32(3),
+                CodecRaw = reader.GetString(4),
+                CodecKey = reader.GetString(5),
+                DisplayName = reader.GetString(6),
+                Language = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Channels = reader.IsDBNull(8) ? null : reader.GetInt32(8),
+                ChannelLayout = reader.IsDBNull(9) ? null : reader.GetString(9),
+                IsDefault = reader.GetInt64(10) != 0,
+                IsExternal = reader.GetInt64(11) != 0,
+                IsCommentary = reader.IsDBNull(12) ? null : reader.GetInt64(12) != 0,
+                LastIndexedUtc = DateTimeOffset.UtcNow
+            });
         }
 
         return results;

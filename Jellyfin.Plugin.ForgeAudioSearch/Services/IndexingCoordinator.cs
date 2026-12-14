@@ -59,7 +59,7 @@ public sealed class IndexingCoordinator
         var current = _summary;
         if (current.Status != IndexStatus.Running && current.Status != IndexStatus.NotInitialized)
         {
-            var counts = await _store.GetCodecCountsAsync(cancellationToken).ConfigureAwait(false);
+            var counts = await _store.GetCodecCountsAsync(null, cancellationToken).ConfigureAwait(false);
             return current with
             {
                 CodecCounts = counts.ToDictionary(c => c.Key, c => c.Count)

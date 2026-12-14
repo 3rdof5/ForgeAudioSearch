@@ -31,6 +31,9 @@ public sealed record IndexedItemRecord
 /// <summary>Codec count by distinct item.</summary>
 public sealed record CodecCount(string Key, string DisplayName, int Count);
 
+/// <summary>Count of distinct matching episodes for a parent series.</summary>
+public sealed record SeriesEpisodeCount(Guid SeriesId, int EpisodeCount);
+
 /// <summary>Persisted index metadata.</summary>
 public sealed record IndexMetadata
 {
@@ -97,9 +100,10 @@ public interface ICodecIndexStore
     Task SetScanCompletedAsync(DateTimeOffset completedUtc, IndexStatus status, CancellationToken cancellationToken = default);
 
     /// <summary>Gets codec counts (distinct items) across all indexed item types.</summary>
+    /// <param name="itemIdsFilter">Optional set of item ids to restrict counts to (e.g. the requesting user's accessible items).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Counts by codec key.</returns>
-    Task<IReadOnlyList<CodecCount>> GetCodecCountsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CodecCount>> GetCodecCountsAsync(IReadOnlyCollection<Guid>? itemIdsFilter = null, CancellationToken cancellationToken = default);
 
     /// <summary>Gets the number of indexed audio tracks.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -132,14 +136,39 @@ public interface ICodecIndexStore
     /// <summary>
     /// Gets distinct item ids that own at least one audio track with any of
     /// the supplied codec keys (ANY/OR semantics), optionally limited to
-    /// specific item types.
+    /// specific item types, a language, or a channel count.
     /// </summary>
     /// <param name="codecKeys">Normalized codec keys; must not be empty.</param>
     /// <param name="itemTypes">Optional item type filter ("Movie", "Episode").</param>
+    /// <param name="language">Optional exact language filter.</param>
+    /// <param name="channels">Optional exact channel count filter.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Matching item ids.</returns>
     Task<IReadOnlyList<Guid>> GetMatchingItemIdsAsync(
         IReadOnlyCollection<string> codecKeys,
         IReadOnlyCollection<string>? itemTypes = null,
+        string? language = null,
+        int? channels = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts distinct matching episodes per parent series id, for items
+    /// indexed as episodes with a non-null parent.
+    /// </summary>
+    /// <param name="codecKeys">Normalized codec keys; must not be empty.</param>
+    /// <param name="language">Optional exact language filter.</param>
+    /// <param name="channels">Optional exact channel count filter.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Episode counts by series id.</returns>
+    Task<IReadOnlyList<SeriesEpisodeCount>> GetEpisodeCountsBySeriesAsync(
+        IReadOnlyCollection<string> codecKeys,
+        string? language = null,
+        int? channels = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Gets all indexed track records for the given item ids.</summary>
+    /// <param name="itemIds">Item ids (bounded to a page size worth of items).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Track records.</returns>
+    Task<IReadOnlyList<AudioTrackRecord>> GetTracksForItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default);
 }

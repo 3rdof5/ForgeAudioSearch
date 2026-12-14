@@ -175,6 +175,85 @@ public class SqliteCodecIndexStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Matching_LanguageAndChannelFilters()
+    {
+        var eng = Guid.NewGuid();
+        var ger = Guid.NewGuid();
+        await _store.ReplaceItemAsync(ItemRecord(eng), [Track(eng, "truehd", language: "eng")]);
+        await _store.ReplaceItemAsync(ItemRecord(ger), [Track(ger, "truehd", language: "ger")]);
+
+        var englishOnly = await _store.GetMatchingItemIdsAsync(["truehd"], language: "eng");
+        Assert.Single(englishOnly, x => x == eng);
+
+        var channels8 = await _store.GetMatchingItemIdsAsync(["truehd"], channels: 8);
+        Assert.Empty(channels8); // both tracks are 6-channel
+
+        var anyLanguage = await _store.GetMatchingItemIdsAsync(["truehd"]);
+        Assert.Equal(2, anyLanguage.Count);
+    }
+
+    [Fact]
+    public async Task EpisodeCountsBySeries_AggregatesDistinctEpisodes()
+    {
+        var seriesA = Guid.NewGuid();
+        var seriesB = Guid.NewGuid();
+        var ep1 = Guid.NewGuid();
+        var ep2 = Guid.NewGuid();
+        var ep3 = Guid.NewGuid();
+
+        async Task AddEpisode(Guid id, Guid seriesId, string codecKey)
+        {
+            await _store.ReplaceItemAsync(
+                new IndexedItemRecord { ItemId = id, ItemType = "Episode", ParentId = seriesId, LastIndexedUtc = DateTimeOffset.UtcNow, IndexStatus = "Indexed" },
+                [Track(id, codecKey)]);
+        }
+
+        await AddEpisode(ep1, seriesA, "truehd");
+        await AddEpisode(ep2, seriesA, "aac"); // same series, different codec
+        await AddEpisode(ep3, seriesB, "aac");
+
+        var counts = await _store.GetEpisodeCountsBySeriesAsync(["truehd", "aac"]);
+
+        Assert.Equal(2, counts.First(c => c.SeriesId == seriesA).EpisodeCount); // ANY semantics across episodes
+        Assert.Equal(1, counts.First(c => c.SeriesId == seriesB).EpisodeCount);
+        Assert.Equal(2, counts.Count);
+    }
+
+    [Fact]
+    public async Task GetTracksForItems_ReturnsAllTracksForRequestedItems()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        await _store.ReplaceItemAsync(ItemRecord(a), [Track(a, "truehd"), Track(a, "eac3", streamIndex: 2)]);
+        await _store.ReplaceItemAsync(ItemRecord(b), [Track(b, "aac")]);
+
+        var tracks = await _store.GetTracksForItemsAsync([a, b]);
+
+        Assert.Equal(3, tracks.Count);
+        Assert.Equal(2, tracks.Count(t => t.ItemId == a));
+    }
+
+    [Fact]
+    public async Task CodecCounts_CanBeScopedToAccessibleItems()
+    {
+        var accessible = Guid.NewGuid();
+        var inaccessible = Guid.NewGuid();
+        await _store.ReplaceItemAsync(ItemRecord(accessible), [Track(accessible, "truehd")]);
+        await _store.ReplaceItemAsync(ItemRecord(inaccessible), [Track(inaccessible, "eac3")]);
+
+        var scoped = await _store.GetCodecCountsAsync([accessible]);
+        var truehd = Assert.Single(scoped, c => c.Key == "truehd");
+        Assert.Equal(1, truehd.Count);
+        Assert.DoesNotContain(scoped, c => c.Key == "eac3"); // inaccessible content never leaks
+
+        var emptyScope = await _store.GetCodecCountsAsync(Array.Empty<Guid>());
+        Assert.Empty(emptyScope);
+
+        var unscoped = await _store.GetCodecCountsAsync(null);
+        Assert.Contains(unscoped, c => c.Key == "eac3");
+    }
+
+    [Fact]
     public async Task Initialize_IsRepeatable_AndPreservesData()
     {
         var id = Guid.NewGuid();
