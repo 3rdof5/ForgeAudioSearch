@@ -55,15 +55,20 @@ jobs:
           name: release-zip
           path: build/artifacts
 
-      - name: Create GitHub release
+      - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.ref_name }}
         run: |
-          gh release create "$VERSION" \
-            --title "Forge Audio Search $VERSION" \
-            --generate-notes \
-            build/artifacts/ForgeAudioSearch-*.zip build/artifacts/ForgeAudioSearch-*.zip.sha256
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" --clobber \
+              build/artifacts/ForgeAudioSearch-*.zip build/artifacts/ForgeAudioSearch-*.zip.sha256
+          else
+            gh release create "$VERSION" \
+              --title "Forge Audio Search $VERSION" \
+              --generate-notes \
+              build/artifacts/ForgeAudioSearch-*.zip build/artifacts/ForgeAudioSearch-*.zip.sha256
+          fi
 
       - name: Update manifest.json
         env:
