@@ -4,77 +4,93 @@
     <meta charset="utf-8">
     <title>Audio Codec Search</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>
-        :root {
-            color-scheme: dark;
-        }
-
-        body {
-            margin: 0;
-            padding: 2rem;
-            background: #101014;
-            color: #e0e0e0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-
-        h1 {
-            font-size: 1.5rem;
-            margin: 0 0 0.5rem;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 0.2rem 0.6rem;
-            border-radius: 0.5rem;
-            background: #00a4dc33;
-            color: #00a4dc;
-            font-size: 0.8rem;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-        }
-
-        .session {
-            margin-top: 1.5rem;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            background: #1a1a1f;
-            border: 1px solid #2a2a30;
-            font-size: 0.9rem;
-        }
-
-        .error { color: #ff6b6b; }
-        code { color: #00a4dc; }
-    </style>
+    <link rel="stylesheet" href="/ForgeAudioSearch/audio-codec-search.css">
 </head>
 <body>
-    <span class="badge">Phase 0 placeholder</span>
-    <h1>Audio Codec Search</h1>
-    <p>
-        Placeholder page for <strong>Forge Audio Search</strong>. If you can see this page in
-        Jellyfin's navigation, the Plugin Pages registration spike works.
-        Search controls and results arrive in Phase 4.
-    </p>
-    <div class="session" id="session-info">Checking authenticated session&hellip;</div>
-    <script>
-        // Proves the page runs inside Jellyfin's authenticated web session by
-        // resolving the current user through the host client's ApiClient.
-        (function () {
-            var el = document.getElementById('session-info');
-            try {
-                var api = window.parent && window.parent.ApiClient;
-                if (!api) {
-                    el.innerHTML = '<span class="error">Could not reach the host client (window.parent.ApiClient unavailable).</span>';
-                    return;
-                }
-                api.getCurrentUser().then(function (user) {
-                    el.innerHTML = 'Authenticated as <code>' + user.Name + '</code>';
-                }).catch(function (err) {
-                    el.innerHTML = '<span class="error">Session lookup failed: ' + err + '</span>';
-                });
-            } catch (e) {
-                el.innerHTML = '<span class="error">Error: ' + e + '</span>';
-            }
-        })();
-    </script>
+    <header class="fac-header">
+        <div class="fac-title">
+            <img class="fac-logo" src="/ForgeAudioSearch/logo" alt="">
+            <div>
+                <h1>Audio Codec Search</h1>
+                <p class="fac-subtitle">Find movies and series by the audio codecs in their tracks</p>
+            </div>
+        </div>
+        <div class="fac-status" id="fac-status" hidden></div>
+    </header>
+
+    <section class="fac-admin" id="fac-admin" hidden>
+        <div class="fac-admin-row">
+            <span id="fac-admin-status">Index status unknown</span>
+            <button type="button" class="fac-btn fac-btn-amber" id="fac-reindex">Rebuild index</button>
+        </div>
+    </section>
+
+    <section class="fac-filters">
+        <div class="fac-filter-row">
+            <div class="fac-field">
+                <label for="fac-content">Content</label>
+                <select id="fac-content">
+                    <option value="Movie">Movies</option>
+                    <option value="Series">TV shows</option>
+                    <option value="Both">Movies &amp; TV</option>
+                </select>
+            </div>
+            <div class="fac-field fac-grow">
+                <label for="fac-search">Title</label>
+                <input type="text" id="fac-search" placeholder="Search titles…" autocomplete="off">
+            </div>
+            <div class="fac-field">
+                <label for="fac-sort">Sort</label>
+                <select id="fac-sort">
+                    <option value="title">Title</option>
+                    <option value="year">Year</option>
+                    <option value="datecreated">Recently added</option>
+                </select>
+            </div>
+            <div class="fac-field">
+                <label for="fac-sortorder">Order</label>
+                <select id="fac-sortorder">
+                    <option value="asc">Ascending</option>
+                    <option value="desc">Descending</option>
+                </select>
+            </div>
+            <div class="fac-field fac-narrow">
+                <label for="fac-language">Language</label>
+                <input type="text" id="fac-language" placeholder="eng" maxlength="3">
+            </div>
+            <div class="fac-field fac-narrow">
+                <label for="fac-channels">Channels</label>
+                <select id="fac-channels">
+                    <option value="">Any</option>
+                    <option value="1">1.0</option>
+                    <option value="2">2.0</option>
+                    <option value="6">5.1</option>
+                    <option value="8">7.1</option>
+                </select>
+            </div>
+            <button type="button" class="fac-btn" id="fac-reset">Reset</button>
+        </div>
+
+        <div class="fac-codec-block">
+            <span class="fac-label">Codecs (any of)</span>
+            <div class="fac-codecs" id="fac-codecs">
+                <span class="fac-muted">Loading codecs…</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="fac-results-meta" id="fac-results-meta" hidden>
+        <span id="fac-count"></span>
+    </section>
+
+    <section class="fac-grid" id="fac-grid" aria-live="polite"></section>
+
+    <section class="fac-empty" id="fac-empty" hidden></section>
+
+    <div class="fac-more">
+        <button type="button" class="fac-btn" id="fac-more" hidden>Load more</button>
+    </div>
+
+    <script src="/ForgeAudioSearch/audio-codec-search.js"></script>
 </body>
 </html>

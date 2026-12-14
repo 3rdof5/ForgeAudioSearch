@@ -33,10 +33,11 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Include="Web\**\*.html" />
-    <EmbeddedResource Include="Web\**\*.css" />
-    <EmbeddedResource Include="Web\**\*.js" />
-  </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="Web\**\*.html" />
+        <EmbeddedResource Include="Web\**\*.css" />
+        <EmbeddedResource Include="Web\**\*.js" />
+        <EmbeddedResource Include="logo.png" />
+    </ItemGroup>
 
 </Project>

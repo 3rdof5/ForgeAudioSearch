@@ -14,7 +14,6 @@ namespace Jellyfin.Plugin.ForgeAudioSearch.Controllers;
 [Route("ForgeAudioSearch")]
 public class ForgeAudioSearchController : ControllerBase
 {
-    private const string PageResourceName = "Jellyfin.Plugin.ForgeAudioSearch.Web.audio-codec-search.html";
     private readonly ILogger<ForgeAudioSearchController> _logger;
 
     /// <summary>
@@ -43,19 +42,62 @@ public class ForgeAudioSearchController : ControllerBase
 
     /// <summary>
     /// Serves the Audio Codec Search page registered with Plugin Pages.
+    /// The wrapper loads this via an authenticated ApiClient call, so the
+    /// HTML stays behind authorization.
     /// </summary>
     /// <returns>The HTML page.</returns>
     [HttpGet("audio-codec-search")]
     public IActionResult GetAudioCodecSearchPage()
     {
-        Stream? stream = GetType().Assembly.GetManifestResourceStream(PageResourceName);
+        return ServeResource("Jellyfin.Plugin.ForgeAudioSearch.Web.audio-codec-search.html", "text/html; charset=utf-8");
+    }
+
+    /// <summary>
+    /// Page stylesheet. Anonymous by design: static asset with no user data,
+    /// and the browser fetches link/script tags without the auth header.
+    /// </summary>
+    /// <returns>The stylesheet.</returns>
+    [HttpGet("audio-codec-search.css")]
+    [AllowAnonymous]
+    public IActionResult GetStyleSheet()
+    {
+        return ServeResource("Jellyfin.Plugin.ForgeAudioSearch.Web.audio-codec-search.css", "text/css; charset=utf-8");
+    }
+
+    /// <summary>
+    /// Page script. Anonymous by design (see stylesheet notes): contains no
+    /// secrets — all API access happens through the host client session.
+    /// </summary>
+    /// <returns>The script.</returns>
+    [HttpGet("audio-codec-search.js")]
+    [AllowAnonymous]
+    public IActionResult GetScript()
+    {
+        return ServeResource("Jellyfin.Plugin.ForgeAudioSearch.Web.audio-codec-search.js", "application/javascript; charset=utf-8");
+    }
+
+    /// <summary>
+    /// Plugin logo (also used by the Dashboard and repository manifest).
+    /// Anonymous static asset.
+    /// </summary>
+    /// <returns>The logo image.</returns>
+    [HttpGet("logo")]
+    [AllowAnonymous]
+    public IActionResult GetLogo()
+    {
+        return ServeResource("Jellyfin.Plugin.ForgeAudioSearch.logo.png", "image/png");
+    }
+
+    private IActionResult ServeResource(string resourceName, string contentType)
+    {
+        var stream = GetType().Assembly.GetManifestResourceStream(resourceName);
 
         if (stream is null)
         {
             return NotFound();
         }
 
-        return File(stream, "text/html; charset=utf-8");
+        return File(stream, contentType);
     }
 
     /// <summary>

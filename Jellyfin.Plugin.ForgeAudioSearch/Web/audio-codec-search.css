@@ -1,0 +1,309 @@
+/* Forge Audio Search — Audio Codec Search page (Jellyfin-styled, dark). */
+
+:root {
+    --fac-bg: #101014;
+    --fac-surface: #1a1a1f;
+    --fac-surface2: #22222a;
+    --fac-border: #2e2e38;
+    --fac-text: #e0e0e0;
+    --fac-muted: #9a9aa4;
+    --fac-amber: #f1a344;
+    --fac-blue: #00a4dc;
+}
+
+.fac-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.fac-title {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.fac-logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+}
+
+.fac-title h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 500;
+}
+
+.fac-subtitle {
+    margin: 0.1rem 0 0;
+    color: var(--fac-muted);
+    font-size: 0.85rem;
+}
+
+.fac-status {
+    padding: 0.45rem 0.8rem;
+    border-radius: 0.5rem;
+    background: rgba(241, 163, 68, 0.12);
+    border: 1px solid rgba(241, 163, 68, 0.45);
+    color: var(--fac-amber);
+    font-size: 0.85rem;
+}
+
+.fac-admin {
+    background: var(--fac-surface);
+    border: 1px solid var(--fac-border);
+    border-radius: 0.6rem;
+    padding: 0.8rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.fac-admin-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+    color: var(--fac-muted);
+}
+
+.fac-filters {
+    background: var(--fac-surface);
+    border: 1px solid var(--fac-border);
+    border-radius: 0.6rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.fac-filter-row {
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.fac-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.fac-field label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fac-muted);
+}
+
+.fac-field select,
+.fac-field input {
+    background: var(--fac-surface2);
+    color: var(--fac-text);
+    border: 1px solid var(--fac-border);
+    border-radius: 0.4rem;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.9rem;
+    min-width: 8rem;
+}
+
+.fac-field select:focus,
+.fac-field input:focus {
+    outline: 2px solid rgba(0, 164, 220, 0.6);
+    outline-offset: 0;
+}
+
+.fac-grow { flex: 1 1 14rem; }
+.fac-grow input { width: 100%; }
+.fac-narrow { flex: 0 1 6.5rem; }
+.fac-narrow input, .fac-narrow select { min-width: 0; width: 100%; }
+
+.fac-btn {
+    background: var(--fac-surface2);
+    color: var(--fac-text);
+    border: 1px solid var(--fac-border);
+    border-radius: 0.4rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.fac-btn:hover { background: #2a2a34; }
+.fac-btn:focus-visible { outline: 2px solid rgba(0, 164, 220, 0.6); }
+
+.fac-btn-amber {
+    background: rgba(241, 163, 68, 0.15);
+    border-color: rgba(241, 163, 68, 0.5);
+    color: var(--fac-amber);
+}
+
+.fac-btn[disabled] { opacity: 0.5; cursor: default; }
+
+.fac-codec-block {
+    margin-top: 1rem;
+}
+
+.fac-label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fac-muted);
+    margin-bottom: 0.45rem;
+}
+
+.fac-codecs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.fac-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--fac-surface2);
+    border: 1px solid var(--fac-border);
+    color: var(--fac-text);
+    border-radius: 1rem;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.fac-chip:hover { border-color: var(--fac-blue); }
+.fac-chip:focus-visible { outline: 2px solid rgba(0, 164, 220, 0.6); }
+
+.fac-chip[aria-pressed="true"] {
+    background: rgba(0, 164, 220, 0.18);
+    border-color: var(--fac-blue);
+    color: #c9ecff;
+}
+
+.fac-chip .fac-count {
+    color: var(--fac-muted);
+    font-size: 0.75rem;
+}
+
+.fac-muted { color: var(--fac-muted); }
+
+.fac-results-meta {
+    color: var(--fac-muted);
+    font-size: 0.85rem;
+    margin-bottom: 0.6rem;
+}
+
+.fac-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.9rem;
+}
+
+@media (max-width: 40em) {
+    .fac-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.7rem; }
+    .fac-title h1 { font-size: 1.15rem; }
+    .fac-logo { width: 42px; height: 42px; }
+}
+
+.fac-card {
+    display: block;
+    background: var(--fac-surface);
+    border: 1px solid var(--fac-border);
+    border-radius: 0.55rem;
+    overflow: hidden;
+    text-decoration: none;
+    color: var(--fac-text);
+}
+
+.fac-card:hover { border-color: var(--fac-blue); }
+.fac-card:focus-visible { outline: 2px solid rgba(0, 164, 220, 0.6); }
+
+.fac-poster {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    background: var(--fac-surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fac-poster img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.fac-placeholder {
+    color: var(--fac-muted);
+    font-size: 2rem;
+}
+
+.fac-epcount {
+    position: absolute;
+    right: 0.4rem;
+    bottom: 0.4rem;
+    background: rgba(16, 16, 20, 0.85);
+    border: 1px solid rgba(241, 163, 68, 0.6);
+    color: var(--fac-amber);
+    border-radius: 0.4rem;
+    font-size: 0.7rem;
+    padding: 0.15rem 0.4rem;
+}
+
+.fac-card-body {
+    padding: 0.55rem 0.6rem 0.7rem;
+}
+
+.fac-card-title {
+    font-size: 0.85rem;
+    line-height: 1.25;
+    margin: 0 0 0.3rem;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.fac-card-sub {
+    font-size: 0.72rem;
+    color: var(--fac-muted);
+}
+
+.fac-track-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.4rem;
+}
+
+.fac-badge {
+    font-size: 0.68rem;
+    background: rgba(0, 164, 220, 0.14);
+    color: #9edeff;
+    border-radius: 0.3rem;
+    padding: 0.1rem 0.35rem;
+    white-space: nowrap;
+}
+
+.fac-empty {
+    text-align: center;
+    color: var(--fac-muted);
+    padding: 3rem 1rem;
+    border: 1px dashed var(--fac-border);
+    border-radius: 0.6rem;
+}
+
+.fac-empty .fac-error { color: #ff6b6b; }
+
+.fac-more {
+    display: flex;
+    justify-content: center;
+    padding: 1rem 0 2rem;
+}
