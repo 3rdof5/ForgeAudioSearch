@@ -250,6 +250,8 @@
                     var b = document.createElement('span');
                     b.className = 'fac-badge';
                     var parts = [t.DisplayName];
+                    if (t.SpatialFormat === 'dolby-atmos') { parts.push('Atmos'); }
+                    else if (t.SpatialFormat === 'dts-x') { parts.push('DTS:X'); }
                     if (t.Channels) { parts.push(t.Channels === 2 ? '2.0' : (t.Channels === 6 ? '5.1' : (t.Channels === 8 ? '7.1' : t.Channels + 'ch'))); }
                     if (t.Language) { parts.push(t.Language); }
                     text(b, parts.join(' · '));

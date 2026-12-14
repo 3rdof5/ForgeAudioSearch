@@ -45,10 +45,25 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
         if (schemaVersion < CurrentSchemaVersion)
         {
             await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            await CreateSchemaAsync(connection, tx).ConfigureAwait(false);
+            if (schemaVersion < 1)
+            {
+                await CreateSchemaAsync(connection, tx).ConfigureAwait(false);
+            }
+            else if (schemaVersion < 2)
+            {
+                // v1 → v2 upgrade: the fresh-create path above already has the
+                // column, so only ALTER when upgrading an existing v1 file.
+                await using var alter = connection.CreateCommand();
+                alter.Transaction = tx;
+                alter.CommandText = "ALTER TABLE AudioTracks ADD COLUMN SpatialFormat TEXT";
+                await alter.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
             await SetUserVersionAsync(connection, CurrentSchemaVersion, cancellationToken).ConfigureAwait(false);
-            _logger.LogInformation("Audio codec index schema created (v{Version}) at {Path}", CurrentSchemaVersion, _dbPath);
+            _logger.LogInformation(
+                "Audio codec index schema migrated from v{From} to v{To} at {Path}",
+                Math.Max(schemaVersion, 0), CurrentSchemaVersion, _dbPath);
         }
     }
 
@@ -98,10 +113,10 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
                 insert.CommandText = """
                     INSERT OR REPLACE INTO AudioTracks
                         (ItemId, ItemType, MediaSourceId, StreamIndex, CodecRaw, CodecKey, DisplayName,
-                         Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary, LastIndexedUtc)
+                         Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary, SpatialFormat, LastIndexedUtc)
                     VALUES
                         (@itemId, @itemType, @mediaSourceId, @streamIndex, @codecRaw, @codecKey, @displayName,
-                         @language, @channels, @channelLayout, @isDefault, @isExternal, @isCommentary, @lastIndexedUtc)
+                         @language, @channels, @channelLayout, @isDefault, @isExternal, @isCommentary, @spatial, @lastIndexedUtc)
                     """;
                 insert.Parameters.AddWithValue("@itemId", track.ItemId.ToString("N"));
                 insert.Parameters.AddWithValue("@itemType", track.ItemType);
@@ -116,6 +131,7 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
                 insert.Parameters.AddWithValue("@isDefault", track.IsDefault ? 1 : 0);
                 insert.Parameters.AddWithValue("@isExternal", track.IsExternal ? 1 : 0);
                 insert.Parameters.AddWithValue("@isCommentary", track.IsCommentary is null ? DBNull.Value : (track.IsCommentary.Value ? 1 : 0));
+                insert.Parameters.AddWithValue("@spatial", (object?)track.SpatialFormat ?? DBNull.Value);
                 insert.Parameters.AddWithValue("@lastIndexedUtc", FormatDate(track.LastIndexedUtc));
                 await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -407,7 +423,7 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT ItemId, ItemType, MediaSourceId, StreamIndex, CodecRaw, CodecKey, DisplayName,
-                   Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary
+                   Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary, SpatialFormat
             FROM AudioTracks
             ORDER BY ItemId, MediaSourceId, StreamIndex
             LIMIT @limit
@@ -433,6 +449,7 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
                 IsDefault = reader.GetInt64(10) != 0,
                 IsExternal = reader.GetInt64(11) != 0,
                 IsCommentary = reader.IsDBNull(12) ? null : reader.GetInt64(12) != 0,
+                SpatialFormat = reader.IsDBNull(13) ? null : reader.GetString(13),
                 LastIndexedUtc = DateTimeOffset.UtcNow
             });
         }
@@ -603,7 +620,7 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
 
         command.CommandText = """
             SELECT ItemId, ItemType, MediaSourceId, StreamIndex, CodecRaw, CodecKey, DisplayName,
-                   Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary
+                   Language, Channels, ChannelLayout, IsDefault, IsExternal, IsCommentary, SpatialFormat
             FROM AudioTracks
             WHERE ItemId IN (LIST)
             ORDER BY ItemId, MediaSourceId, StreamIndex
@@ -628,6 +645,7 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
                 IsDefault = reader.GetInt64(10) != 0,
                 IsExternal = reader.GetInt64(11) != 0,
                 IsCommentary = reader.IsDBNull(12) ? null : reader.GetInt64(12) != 0,
+                SpatialFormat = reader.IsDBNull(13) ? null : reader.GetString(13),
                 LastIndexedUtc = DateTimeOffset.UtcNow
             });
         }
@@ -673,6 +691,7 @@ public sealed class SqliteCodecIndexStore : ICodecIndexStore
                 IsDefault INTEGER NOT NULL,
                 IsExternal INTEGER NOT NULL,
                 IsCommentary INTEGER,
+                SpatialFormat TEXT,
                 LastIndexedUtc TEXT NOT NULL,
                 PRIMARY KEY (ItemId, MediaSourceId, StreamIndex)
             )

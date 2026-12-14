@@ -1,3 +1,4 @@
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.ForgeAudioSearch.Models;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -60,6 +61,12 @@ public sealed class AudioStreamExtractor
                 }
 
                 var definition = CodecNormaliser.Normalise(stream.Codec, stream.Profile);
+                var spatial = stream.AudioSpatialFormat switch
+                {
+                    AudioSpatialFormat.DolbyAtmos => "dolby-atmos",
+                    AudioSpatialFormat.DTSX => "dts-x",
+                    _ => null
+                };
 
                 tracks.Add(new AudioTrackRecord
                 {
@@ -76,6 +83,7 @@ public sealed class AudioStreamExtractor
                     IsDefault = stream.IsDefault,
                     IsExternal = stream.IsExternal,
                     IsCommentary = null, // Not reliably supplied by Jellyfin metadata.
+                    SpatialFormat = spatial,
                     LastIndexedUtc = indexedUtc
                 });
             }

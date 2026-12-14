@@ -48,6 +48,12 @@ public sealed record AudioTrackRecord
     /// </summary>
     public bool? IsCommentary { get; init; }
 
+    /// <summary>
+    /// Gets the spatial/object-based audio format when Jellyfin metadata
+    /// reliably identifies it ("dolby-atmos", "dts-x"), otherwise null.
+    /// </summary>
+    public string? SpatialFormat { get; init; }
+
     /// <summary>Gets the time the record was indexed.</summary>
     public required DateTimeOffset LastIndexedUtc { get; init; }
 }

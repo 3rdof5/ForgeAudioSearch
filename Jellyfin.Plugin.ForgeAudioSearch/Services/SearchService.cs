@@ -79,6 +79,23 @@ public sealed class SearchService
     }
 
     /// <summary>
+    /// Normalizes a string for title matching: lowercase, alphanumeric-only.
+    /// Lets "spiderman" match "Spider-Man: No Way Home" (spec §3.2 title
+    /// search usability).
+    /// </summary>
+    /// <param name="value">The raw value.</param>
+    /// <returns>The normalized value.</returns>
+    public static string NormalizeForSearch(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        return new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+    }
+
+    /// <summary>
     /// Executes a codec search. Codec selection uses ANY/OR semantics
     /// (spec §6.2): an item matches when at least one track matches at
     /// least one selected codec (plus optional language/channel refinements).
@@ -114,19 +131,42 @@ public sealed class SearchService
                 if (wantSeries)
                 {
                     // Combined movie+series requests merge both result sets
-                    // (no query-level pagination); page in memory.
+                    // (no query-level pagination); filter/sort/page in memory.
                     var all = _libraryManager.GetItemsResult(new InternalItemsQuery
                     {
                         User = user,
                         IncludeItemTypes = [BaseItemKind.Movie],
                         ItemIds = matchingIds.ToArray(),
-                        SearchTerm = request.SearchTerm,
                         Years = request.Years.ToArray(),
                         Recursive = true
                     });
 
                     results.AddRange(ToMovieItems(all.Items, codecKeys));
                     movieTotal = all.TotalRecordCount;
+                }
+                else if (!string.IsNullOrEmpty(request.SearchTerm))
+                {
+                    // Title filtering is done in memory with normalized
+                    // comparison so "spiderman" matches "Spider-Man" etc.
+                    var all = _libraryManager.GetItemsResult(new InternalItemsQuery
+                    {
+                        User = user,
+                        IncludeItemTypes = [BaseItemKind.Movie],
+                        ItemIds = matchingIds.ToArray(),
+                        Years = request.Years.ToArray(),
+                        OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
+                        Recursive = true
+                    });
+
+                    var term = NormalizeForSearch(request.SearchTerm);
+                    var filtered = all.Items
+                        .Where(i => NormalizeForSearch(i.Name).Contains(term, StringComparison.Ordinal))
+                        .ToList();
+
+                    movieTotal = filtered.Count;
+                    results.AddRange(ToMovieItems(
+                        filtered.Skip(request.StartIndex).Take(limit),
+                        codecKeys));
                 }
                 else
                 {
@@ -135,7 +175,6 @@ public sealed class SearchService
                         User = user,
                         IncludeItemTypes = [BaseItemKind.Movie],
                         ItemIds = matchingIds.ToArray(),
-                        SearchTerm = request.SearchTerm,
                         Years = request.Years.ToArray(),
                         OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
                         StartIndex = request.StartIndex,
@@ -171,7 +210,6 @@ public sealed class SearchService
                     User = user,
                     IncludeItemTypes = [BaseItemKind.Series],
                     ItemIds = countMap.Keys.ToArray(),
-                    SearchTerm = request.SearchTerm,
                     OrderBy = BuildOrderBy(request.SortBy, request.SortOrder),
                     Recursive = true
                 };
@@ -181,6 +219,20 @@ public sealed class SearchService
                     var allSeries = _libraryManager.GetItemsResult(query);
                     results.AddRange(ToSeriesItems(allSeries.Items, countMap));
                     seriesTotal = allSeries.TotalRecordCount;
+                }
+                else if (!string.IsNullOrEmpty(request.SearchTerm))
+                {
+                    // Normalized in-memory title matching (see movie branch).
+                    var allSeries = _libraryManager.GetItemsResult(query);
+                    var term = NormalizeForSearch(request.SearchTerm);
+                    var filtered = allSeries.Items
+                        .Where(i => NormalizeForSearch(i.Name).Contains(term, StringComparison.Ordinal))
+                        .ToList();
+
+                    seriesTotal = filtered.Count;
+                    results.AddRange(ToSeriesItems(
+                        filtered.Skip(request.StartIndex).Take(limit),
+                        countMap));
                 }
                 else
                 {
@@ -205,7 +257,16 @@ public sealed class SearchService
 
         if (wantMovies && wantSeries)
         {
-            // Global sort + paginate the merged set.
+            // Normalized title filter over the merged set, then global sort
+            // and pagination.
+            if (!string.IsNullOrEmpty(request.SearchTerm))
+            {
+                var term = NormalizeForSearch(request.SearchTerm);
+                results = results
+                    .Where(i => NormalizeForSearch(i.Name).Contains(term, StringComparison.Ordinal))
+                    .ToList();
+            }
+
             results = SortMerged(results, request.SortBy, request.SortOrder);
             total = results.Count;
             results = results.Skip(request.StartIndex).Take(limit).ToList();
@@ -240,7 +301,7 @@ public sealed class SearchService
             Name = item.Name ?? string.Empty,
             Year = item.ProductionYear,
             MatchingTracks = tracksByItem.TryGetValue(item.Id, out var t)
-                ? t.Select(x => new MatchingTrack(x.CodecKey, x.DisplayName, x.Language, x.Channels)).ToList()
+                ? t.Select(x => new MatchingTrack(x.CodecKey, x.DisplayName, x.Language, x.Channels, x.SpatialFormat)).ToList()
                 : Array.Empty<MatchingTrack>()
         }).ToList();
     }

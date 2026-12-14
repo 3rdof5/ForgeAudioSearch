@@ -9,7 +9,8 @@ namespace Jellyfin.Plugin.ForgeAudioSearch.Models;
 /// <param name="DisplayName">Human-readable codec label.</param>
 /// <param name="Language">Track language, if known.</param>
 /// <param name="Channels">Channel count, if known.</param>
-public sealed record MatchingTrack(string CodecKey, string DisplayName, string? Language, int? Channels);
+/// <param name="SpatialFormat">Spatial format ("dolby-atmos", "dts-x"), if identified.</param>
+public sealed record MatchingTrack(string CodecKey, string DisplayName, string? Language, int? Channels, string? SpatialFormat = null);
 
 /// <summary>
 /// A search result item. For movies, <see cref="MatchingTracks"/> lists the

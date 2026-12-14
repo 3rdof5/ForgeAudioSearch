@@ -44,4 +44,11 @@
         <EmbeddedResource Include="logo.png" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- Shipped as real files next to the plugin DLL: Jellyfin serves the
+             Dashboard plugin image from the plugin folder via meta.json imagePath. -->
+        <None Include="logo.png" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="meta.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>
