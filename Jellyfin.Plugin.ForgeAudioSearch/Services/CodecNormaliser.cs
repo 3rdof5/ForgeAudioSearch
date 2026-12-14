@@ -27,6 +27,10 @@ public static class CodecNormaliser
         ["dts-hd-ma"] = "DTS-HD Master Audio",
         ["dts-hd-hra"] = "DTS-HD High Resolution Audio",
         ["aac"] = "AAC",
+        ["mp3"] = "MP3",
+        ["mp2"] = "MP2 (MPEG Audio Layer II)",
+        ["wmapro"] = "WMA Pro",
+        ["wma"] = "WMA",
         ["flac"] = "FLAC",
         ["opus"] = "Opus",
         ["vorbis"] = "Vorbis",
@@ -78,6 +82,19 @@ public static class CodecNormaliser
             case "aac-lc":
             case "aac_latm":
                 return Define("aac");
+
+            case "mp3":
+                return Define("mp3");
+
+            case "mp2":
+                return Define("mp2");
+
+            case "wmapro":
+                return Define("wmapro");
+
+            case "wmav1":
+            case "wmav2":
+                return Define("wma");
 
             case "flac":
                 return Define("flac");
