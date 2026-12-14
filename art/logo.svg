@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+  <radialGradient id="bg" cx="50%" cy="22%" r="95%"><stop offset="0" stop-color="#3a86d8"/><stop offset=".45" stop-color="#15407c"/><stop offset="1" stop-color="#081c42"/></radialGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d0ff" stop-opacity=".9"/><stop offset=".3" stop-color="#5a9be8" stop-opacity=".25"/><stop offset="1" stop-color="#2a63b3" stop-opacity=".55"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".98"/><stop offset=".55" stop-color="#d3e3f7" stop-opacity=".9"/><stop offset="1" stop-color="#9dbbe3" stop-opacity=".8"/></linearGradient>
+  <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset=".45" stop-color="#ffb347"/><stop offset="1" stop-color="#ff8f1f"/></linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <radialGradient id="warm" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffa63a" stop-opacity=".55"/><stop offset=".6" stop-color="#ffa63a" stop-opacity=".16"/><stop offset="1" stop-color="#ffa63a" stop-opacity="0"/></radialGradient>
+  <filter id="shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#030d26" flood-opacity=".6"/></filter>
+  <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glowBig" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="22" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="6" y="6" width="1012" height="1012" rx="228" ry="228" fill="url(#bg)"/>
+<rect x="6" y="6" width="1012" height="1012" rx="228" ry="228" fill="none" stroke="url(#rim)" stroke-width="8"/>
+<ellipse cx="512" cy="140" rx="340" ry="110" fill="#8fc1ff" opacity=".11"/>
+
+<!-- sound wave arcs (faint, right side) -->
+<g stroke="#9dbbe3" stroke-opacity=".35" stroke-width="14" fill="none" stroke-linecap="round">
+  <path d="M762 400 Q796 512 762 624"/>
+  <path d="M824 340 Q878 512 824 684"/>
+</g>
+
+<!-- magnifier handle -->
+<g filter="url(#shadow)">
+  <rect x="596" y="620" width="252" height="76" rx="38" transform="rotate(45 596 620)" fill="url(#glass)"/>
+</g>
+
+<!-- lens -->
+<g filter="url(#shadow)">
+  <circle cx="424" cy="462" r="212" fill="url(#glass)"/>
+  <circle cx="424" cy="462" r="146" fill="#16407b"/>
+  <circle cx="424" cy="462" r="146" fill="url(#warm)"/>
+  <ellipse cx="424" cy="334" rx="150" ry="44" fill="url(#gloss)" opacity=".7"/>
+</g>
+
+<!-- equalizer bars inside the lens -->
+<g filter="url(#glow)">
+  <rect x="338" y="486" width="34" height="76" rx="17" fill="url(#amber)" opacity=".9"/>
+  <rect x="394" y="440" width="34" height="122" rx="17" fill="url(#amber)"/>
+  <rect x="450" y="396" width="34" height="166" rx="17" fill="url(#amber)"/>
+  <rect x="506" y="470" width="34" height="92" rx="17" fill="url(#amber)" opacity=".95"/>
+</g>
+
+<!-- brand sparkle on the lens rim -->
+<g filter="url(#glowBig)">
+  <path d="M612,258 Q627,336 706,351 Q627,366 612,444 Q597,366 518,351 Q597,336 612,258Z" fill="#ff9d2e"/>
+  <circle cx="612" cy="351" r="14" fill="#ffd98a"/>
+</g>
+</svg>
