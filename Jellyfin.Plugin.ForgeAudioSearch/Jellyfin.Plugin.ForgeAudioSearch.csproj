@@ -19,9 +19,13 @@
     <PackageReference Include="Jellyfin.Database.Implementations" Version="12.4.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <!-- Required for Plugin Pages' RegisterPage payload (matches the
-         proven pattern used by jellyfin-plugin-home-sections). -->
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <!-- Required for Plugin Pages' RegisterPage payload. Do NOT ship our own
+         copy: Plugin Pages binds RegisterPage's JObject parameter to the
+         server's Newtonsoft instance, and a plugin-shipped duplicate creates
+         a second type identity -> "JObject cannot be converted to JObject". -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
     <!-- Phase 1: SQLite codec index. Matches the .NET 10 runtime family used
          by Jellyfin 12.4 (10.0.x). -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
