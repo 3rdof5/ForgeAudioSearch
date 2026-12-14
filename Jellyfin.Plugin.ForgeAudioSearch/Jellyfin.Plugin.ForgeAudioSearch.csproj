@@ -32,13 +32,13 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <!-- SQLite: compile against the package but resolve the server's copies
-         at runtime (Jellyfin 12 uses Microsoft.Data.Sqlite internally).
-         Shipping our own copy would duplicate type identities and native
-         libraries in the server process. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16">
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
+    <!-- SQLite stack ships WITH the plugin (managed dlls + Linux/POSIX
+         natives only). The server's own copy can't be used: Jellyfin's
+         plugin loader rejects version-mismatched shared assemblies
+         ("incompatible version" on load). Native .so/.dylib files are
+         safe to ship — the loader only scans *.dll — so package.sh strips
+         every *.dll/*.a under runtimes/. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

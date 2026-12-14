@@ -33,12 +33,19 @@ dotnet publish -c Release -p:JellyfinNugetVersion="$ABI" "${VERSION_ARGS[@]}" -o
 
 cd "$PUBLISH"
 
-# Defensive pruning: anything the server provides must not ship.
-rm -rf runtimes
+# Defensive pruning:
+# - Anything the server provides as a shared library must not ship
+#   (Jellyfin.* / Newtonsoft.Json) — duplicates break type identity.
+# - Native runtimes: keep only .so/.dylib (invisible to Jellyfin's *.dll
+#   plugin scan); remove every native *.dll (loader-killer) and *.a.
+rm -rf runtimes/win-* runtimes/browser-* runtimes/osx-* runtimes/maccatalyst-* runtimes/tvos-* runtimes/ios-* runtimes/android-*
+find runtimes -name '*.dll' -delete 2>/dev/null || true
+find runtimes -name '*.a' -delete 2>/dev/null || true
+find runtimes -type d -empty -delete 2>/dev/null || true
+
 rm -f Jellyfin.Controller.dll Jellyfin.Model.dll Jellyfin.Common.dll \
       Jellyfin.Data.dll Jellyfin.Database.Implementations.dll \
-      Jellyfin.Extensions.dll Newtonsoft.Json.dll \
-      Microsoft.Data.Sqlite.dll SQLitePCLRaw.*.dll
+      Jellyfin.Extensions.dll Newtonsoft.Json.dll
 
 # Keep pdb for debugging? Release zips ship without it.
 rm -f *.pdb
@@ -47,34 +54,6 @@ rm -f *.pdb
 # Jellyfin during catalogue installs). Manual installs get a regenerated
 # meta.json without imagePath on first boot.
 rm -f meta.json
-
-# Prune pruned-out dependencies from deps.json so the plugin loader does
-# not expect them inside the plugin folder — at runtime they resolve from
-# the server process (Jellyfin 12 provides Microsoft.Data.Sqlite,
-# SQLitePCLRaw and Newtonsoft itself).
-python3 - << 'EOF'
-import json
-
-path = "Jellyfin.Plugin.ForgeAudioSearch.deps.json"
-data = json.load(open(path))
-prune = ("Microsoft.Data.Sqlite", "SQLitePCLRaw.bundle_e_sqlite3",
-         "SQLitePCLRaw.lib.e_sqlite3", "SQLitePCLRaw.core",
-         "SQLitePCLRaw.provider.e_sqlite3")
-
-for target in data.get("targets", {}).values():
-    for name in [n for n in target if n.split("/")[0] in prune]:
-        del target[name]
-    for entry in target.values():
-        deps = entry.get("dependencies", {})
-        for name in [n for n in deps if n.split("/")[0] in prune]:
-            del deps[name]
-
-for lib in [n for n in list(data.get("libraries", {})) if n.split("/")[0] in prune]:
-    del data["libraries"][lib]
-
-json.dump(data, open(path, "w"), indent=2)
-print("deps.json pruned")
-EOF
 
 ZIP="$OUT/Release-$ABI.zip"
 rm -f "$ZIP" "$ZIP.sha256"
