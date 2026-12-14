@@ -42,4 +42,10 @@ Build (requires the .NET 10 SDK; pinned by `global.json`):
 dotnet build Jellyfin.Plugin.ForgeAudioSearch/Jellyfin.Plugin.ForgeAudioSearch.csproj
 ```
 
+## License
+
+GPLv3 — see [LICENSE](LICENSE). As a compiled Jellyfin plugin, the binary links
+against GPLv3-licensed Jellyfin assemblies and is therefore distributed under
+the GPLv3, consistent with the official Jellyfin plugin template.
+
 Plugin ID (GUID): `6BC6F03A-8073-4D60-94E5-80A5B92D282D`
