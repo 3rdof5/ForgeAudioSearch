@@ -8,6 +8,9 @@
     <RootNamespace>Jellyfin.Plugin.ForgeAudioSearch</RootNamespace>
     <!-- Override per-ABI in CI/package script: -p:JellyfinNugetVersion=12.3.0 -->
     <JellyfinNugetVersion Condition="'$(JellyfinNugetVersion)' == ''">12.4.0</JellyfinNugetVersion>
+    <!-- Microsoft.Data.Sqlite must match Jellyfin's pin for the target ABI
+         (see package.sh mapping). -->
+    <SqliteNugetVersion Condition="'$(SqliteNugetVersion)' == ''">10.0.14</SqliteNugetVersion>
     <Version Condition="'$(Version)' == ''">1.0.0.0</Version>
     <RepositoryUrl>https://github.com/3rdof5/ForgeAudioSearch</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -32,13 +35,16 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <!-- SQLite stack ships WITH the plugin (managed dlls + Linux/POSIX
-         natives only). The server's own copy can't be used: Jellyfin's
-         plugin loader rejects version-mismatched shared assemblies
-         ("incompatible version" on load). Native .so/.dylib files are
-         safe to ship — the loader only scans *.dll — so package.sh strips
-         every *.dll/*.a under runtimes/. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- SQLite via Jellyfin's built-in stack: compile against the EXACT
+         version Jellyfin pins (Directory.Packages.props per release) with
+         ExcludeAssets=runtime, so the plugin binds to the server's copy —
+         the same pattern as Newtonsoft. A version mismatch is rejected by
+         the plugin loader ("incompatible shared library") and shipping our
+         own copy duplicates the stack (native .dll also kills the loader).
+         Override per-ABI in CI: -p:SqliteNugetVersion=10.0.11 -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="$(SqliteNugetVersion)">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <PropertyGroup>
