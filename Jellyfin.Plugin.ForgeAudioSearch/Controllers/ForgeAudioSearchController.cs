@@ -49,7 +49,36 @@ public class ForgeAudioSearchController : ControllerBase
     [HttpGet("audio-codec-search")]
     public IActionResult GetAudioCodecSearchPage()
     {
-        return ServeResource("Jellyfin.Plugin.ForgeAudioSearch.Web.audio-codec-search.html", "text/html; charset=utf-8");
+        var stream = GetType().Assembly.GetManifestResourceStream("Jellyfin.Plugin.ForgeAudioSearch.Web.audio-codec-search.html");
+
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        // Cache-bust asset URLs with the assembly version.
+        using var reader = new StreamReader(stream);
+        var html = reader.ReadToEnd();
+        html = html.Replace("%VERSION%", GetType().Assembly.GetName().Version?.ToString() ?? "0");
+
+        // File-first override for the HTML shell itself.
+        var assemblyLocation = Path.GetDirectoryName(GetType().Assembly.Location);
+        if (!string.IsNullOrEmpty(assemblyLocation))
+        {
+            var filePath = Path.Combine(assemblyLocation, "audio-codec-search.html");
+            if (!System.IO.File.Exists(filePath))
+            {
+                filePath = Path.Combine(assemblyLocation, "Web", "audio-codec-search.html");
+            }
+
+            if (System.IO.File.Exists(filePath))
+            {
+                html = System.IO.File.ReadAllText(filePath).Replace("%VERSION%", GetType().Assembly.GetName().Version?.ToString() ?? "0");
+            }
+        }
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(html);
+        return File(bytes, "text/html; charset=utf-8");
     }
 
     /// <summary>

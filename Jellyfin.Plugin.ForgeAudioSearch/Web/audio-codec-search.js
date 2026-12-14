@@ -55,12 +55,14 @@
             return;
         }
         admin.hidden = false;
-        var msg = 'Index: ' + summary.Status;
-        if (summary.LastScanCompletedUtc) {
-            msg += ' · last scan ' + new Date(summary.LastScanCompletedUtc).toLocaleString();
-        }
-        if (summary.Status === 'Running' && summary.ProcessedItemCount != null && summary.TotalItemCount) {
+        var msg;
+        if (summary.Status === 'Running' && summary.TotalItemCount > 0 && summary.ProcessedItemCount != null) {
             msg = 'Indexing ' + fmtCount(summary.ProcessedItemCount) + ' / ' + fmtCount(summary.TotalItemCount) + ' items…';
+        } else {
+            msg = 'Index: ' + summary.Status;
+            if (summary.LastScanCompletedUtc) {
+                msg += ' · last scan ' + new Date(summary.LastScanCompletedUtc).toLocaleString();
+            }
         }
         text(status, msg);
 
