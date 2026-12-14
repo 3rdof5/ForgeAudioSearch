@@ -254,6 +254,82 @@ public class SqliteCodecIndexStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Initialize_MigratesV1Database_AddsSpatialFormatColumn()
+    {
+        // Simulate a v1 database (pre-spatial-format) exactly as deployed
+        // builds created it, then verify the migration adds the column and
+        // the store works end-to-end. Regression for the missing version
+        // bump that left live databases un-migrated.
+        var dbPath = Path.Combine(_tempDir, "audio-codec-index.db");
+        using (var conn = new SqliteConnection("Data Source=" + dbPath))
+        {
+            conn.Open();
+            var create = conn.CreateCommand();
+            create.CommandText = """
+                CREATE TABLE AudioTracks (
+                    ItemId TEXT NOT NULL,
+                    ItemType TEXT NOT NULL,
+                    MediaSourceId TEXT NOT NULL,
+                    StreamIndex INTEGER NOT NULL,
+                    CodecRaw TEXT NOT NULL,
+                    CodecKey TEXT NOT NULL,
+                    DisplayName TEXT NOT NULL,
+                    Language TEXT,
+                    Channels INTEGER,
+                    ChannelLayout TEXT,
+                    IsDefault INTEGER NOT NULL,
+                    IsExternal INTEGER NOT NULL,
+                    IsCommentary INTEGER,
+                    LastIndexedUtc TEXT NOT NULL,
+                    PRIMARY KEY (ItemId, MediaSourceId, StreamIndex)
+                );
+                CREATE TABLE IndexedItems (
+                    ItemId TEXT PRIMARY KEY,
+                    ItemType TEXT NOT NULL,
+                    ParentId TEXT,
+                    LastIndexedUtc TEXT NOT NULL,
+                    IndexStatus TEXT NOT NULL,
+                    LastError TEXT
+                );
+                CREATE TABLE IndexMetadata (Key TEXT PRIMARY KEY, Value TEXT NOT NULL);
+                PRAGMA user_version=1;
+                """;
+            create.ExecuteNonQuery();
+        }
+
+        var v1Store = new SqliteCodecIndexStore(new TestApplicationPaths(_tempDir), NullLogger<SqliteCodecIndexStore>.Instance);
+        await v1Store.InitializeAsync();
+
+        // Post-migration the store must work fully, including the new column.
+        var id = Guid.NewGuid();
+        await v1Store.ReplaceItemAsync(ItemRecord(id), new[]
+        {
+            new AudioTrackRecord
+            {
+                ItemId = id,
+                ItemType = "Movie",
+                MediaSourceId = "0",
+                StreamIndex = 1,
+                CodecRaw = "truehd",
+                CodecKey = "truehd",
+                DisplayName = "Dolby TrueHD",
+                Language = "eng",
+                Channels = 8,
+                ChannelLayout = "7.1",
+                IsDefault = true,
+                IsExternal = false,
+                IsCommentary = null,
+                SpatialFormat = "dolby-atmos",
+                LastIndexedUtc = DateTimeOffset.UtcNow
+            }
+        });
+
+        var tracks = await v1Store.GetTracksForItemsAsync([id]);
+        var track = Assert.Single(tracks);
+        Assert.Equal("dolby-atmos", track.SpatialFormat);
+    }
+
+    [Fact]
     public async Task Initialize_IsRepeatable_AndPreservesData()
     {
         var id = Guid.NewGuid();

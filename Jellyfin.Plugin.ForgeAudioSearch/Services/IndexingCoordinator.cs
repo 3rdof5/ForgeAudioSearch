@@ -153,20 +153,34 @@ public sealed class IndexingCoordinator
     {
         return Task.Run(async () =>
         {
-            await _store.InitializeAsync().ConfigureAwait(false);
-            var metadata = await _store.GetMetadataAsync().ConfigureAwait(false);
-            _summary = new IndexSummary
+            try
             {
-                Status = IndexStatus.NotInitialized,
-                LastScanStartedUtc = metadata.LastScanStartedUtc,
-                LastScanCompletedUtc = metadata.LastScanCompletedUtc,
-                LastError = metadata.OverallStatus is "Incomplete" or "Failed" or "Running"
-                    ? "The previous scan did not finish; a new scan is starting."
-                    : null
-            };
+                await _store.InitializeAsync().ConfigureAwait(false);
+                var metadata = await _store.GetMetadataAsync().ConfigureAwait(false);
+                _summary = new IndexSummary
+                {
+                    Status = IndexStatus.NotInitialized,
+                    LastScanStartedUtc = metadata.LastScanStartedUtc,
+                    LastScanCompletedUtc = metadata.LastScanCompletedUtc,
+                    LastError = metadata.OverallStatus is "Incomplete" or "Failed" or "Running"
+                        ? "The previous scan did not finish; a new scan is starting."
+                        : null
+                };
 
-            _logger.LogInformation("Starting initial audio codec index scan.");
-            await StartFullScanAsync(CancellationToken.None).ConfigureAwait(false);
+                _logger.LogInformation("Starting initial audio codec index scan.");
+                await StartFullScanAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // Never leave index-availability state silent: migrations or
+                // metadata reads failing here must be visible in the log.
+                _logger.LogError(ex, "Audio codec index initialization failed; the index is unavailable until a successful scan runs.");
+                _summary = new IndexSummary
+                {
+                    Status = IndexStatus.Failed,
+                    LastError = "Index initialization failed: " + Truncate(ex.Message, 200)
+                };
+            }
         });
     }
 

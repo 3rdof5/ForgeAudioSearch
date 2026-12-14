@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.ForgeAudioSearch.Storage;
 /// </summary>
 public sealed class SqliteCodecIndexStore : ICodecIndexStore
 {
-    private const int CurrentSchemaVersion = 1;
+    private const int CurrentSchemaVersion = 2;
     private const string IndexerVersion = "1.0.0";
 
     private readonly string _dbPath;
