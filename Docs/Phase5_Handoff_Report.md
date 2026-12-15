@@ -78,6 +78,11 @@ Consequently:
   12.0–12.4, installed via **Catalogue** on the production server with the
   Dashboard logo and Jellyfin-written `meta.json`. Folder:
   `ForgeAudioSearch_1.1.0.0/`.
+- **v1.1.1** — badge overflow polish (ellipsis). First **catalogue
+  update** performed end-to-end (Update click → restart → new assets
+  picked up via cache-busting). Release CI: one remaining fix (missing
+  tag argument in the manifest step) — flow verified, manifest entries
+  live.
 
 ## 5. Live verification (2026-12-14)
 
